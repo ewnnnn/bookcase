@@ -168,7 +168,16 @@ const DEFAULT_BOXES = [
     description: '放置路由器、線材與主機周邊設備，內層已鋪氣泡紙',
     location: '客廳靠牆區',
     status: 'sealed',
-    images: [],
+    images: [
+      {
+        id: 'img-box-001',
+        name: 'BOX-001_客廳電子設備箱外觀.png',
+        url: 'https://placehold.co/800x480/0891b2/ffffff?text=BOX-001+%E5%AE%A2%E5%BB%B3%E9%9B%BB%E5%AD%90%E8%A8%AD%E5%82%99%E7%AE%B1',
+        uploadedBy: 'user-admin',
+        uploadedByName: '林管理 (系統管理者)',
+        uploadedAt: `${thisMonthPrefix}-02T09:18:00Z`
+      }
+    ],
     notes: '請勿重壓，怕潮濕',
     createdBy: 'user-admin',
     createdAt: `${thisMonthPrefix}-02T09:15:00Z`,
@@ -181,7 +190,16 @@ const DEFAULT_BOXES = [
     description: '收納毛衣、厚外套與圍巾，使用真空壓縮袋',
     location: '主臥室衣櫃旁',
     status: 'packing',
-    images: [],
+    images: [
+      {
+        id: 'img-box-002',
+        name: 'BOX-002_秋冬衣物整理箱外觀.png',
+        url: 'https://placehold.co/800x480/4f46e5/ffffff?text=BOX-002+%E7%A7%8B%E5%86%AC%E8%A1%A3%E7%89%A9%E6%95%B4%E7%90%86%E7%AE%B1',
+        uploadedBy: 'user-01',
+        uploadedByName: '陳小明',
+        uploadedAt: `${thisMonthPrefix}-03T11:05:00Z`
+      }
+    ],
     notes: '還差兩件羽絨外套未放入',
     createdBy: 'user-01',
     createdAt: `${thisMonthPrefix}-03T11:00:00Z`,
@@ -194,7 +212,16 @@ const DEFAULT_BOXES = [
     description: '碗盤、馬克杯與玻璃保鮮盒',
     location: '廚房中島旁',
     status: 'completed',
-    images: [],
+    images: [
+      {
+        id: 'img-box-003',
+        name: 'BOX-003_廚房陶瓷餐具箱外觀.png',
+        url: 'https://placehold.co/800x480/e11d48/ffffff?text=BOX-003+%E5%BB%9A%E6%88%BF%E9%99%B6%E7%93%B7%E9%A4%90%E5%85%B7%E7%AE%B1',
+        uploadedBy: 'user-01',
+        uploadedByName: '陳小明',
+        uploadedAt: `${thisMonthPrefix}-04T14:35:00Z`
+      }
+    ],
     notes: '易碎物品！搬運請輕放並保持此面朝上',
     createdBy: 'user-01',
     createdAt: `${thisMonthPrefix}-04T14:30:00Z`,
@@ -207,7 +234,16 @@ const DEFAULT_BOXES = [
     description: '程式設計書籍、年度財務報表與重要合約資料夾',
     location: '書房書桌下',
     status: 'not_started',
-    images: [],
+    images: [
+      {
+        id: 'img-box-004',
+        name: 'BOX-004_書房技術書籍與合約外觀.png',
+        url: 'https://placehold.co/800x480/2563eb/ffffff?text=BOX-004+%E6%9B%B8%E6%88%BF%E6%9B%B8%E7%B1%8D%E8%88%87%E5%90%88%E7%B4%84',
+        uploadedBy: 'user-admin',
+        uploadedByName: '林管理 (系統管理者)',
+        uploadedAt: `${thisMonthPrefix}-06T08:50:00Z`
+      }
+    ],
     notes: '重量較重，建議使用小箱分裝',
     createdBy: 'user-admin',
     createdAt: `${thisMonthPrefix}-06T08:45:00Z`,
@@ -225,7 +261,16 @@ const DEFAULT_ITEMS = [
     boxId: 'BOX-001',
     location: '客廳電視櫃',
     status: 'completed',
-    images: [],
+    images: [
+      {
+        id: 'img-item-001',
+        name: 'WiFi6路由器.png',
+        url: 'https://placehold.co/600x600/0891b2/ffffff?text=Wi-Fi+6+%E8%B7%AF%E7%94%B1%E5%99%A8',
+        uploadedBy: 'user-admin',
+        uploadedByName: '林管理 (系統管理者)',
+        uploadedAt: `${thisMonthPrefix}-02T09:22:00Z`
+      }
+    ],
     notes: '已貼標籤標示線材用途',
     order: 0,
     createdBy: 'user-admin',
@@ -241,7 +286,16 @@ const DEFAULT_ITEMS = [
     boxId: 'BOX-001',
     location: '客廳書桌',
     status: 'completed',
-    images: [],
+    images: [
+      {
+        id: 'img-item-002',
+        name: '螢幕電源與HDMI線材.png',
+        url: 'https://placehold.co/600x600/0284c7/ffffff?text=HDMI+%E8%88%87%E9%9B%BB%E6%BA%90%E7%B7%9A',
+        uploadedBy: 'user-admin',
+        uploadedByName: '林管理 (系統管理者)',
+        uploadedAt: `${thisMonthPrefix}-02T10:12:00Z`
+      }
+    ],
     notes: '使用魔鬼氈束線帶綁妥',
     order: 1,
     createdBy: 'user-admin',
@@ -257,7 +311,16 @@ const DEFAULT_ITEMS = [
     boxId: 'BOX-002',
     location: '主臥室',
     status: 'packing',
-    images: [],
+    images: [
+      {
+        id: 'img-item-003',
+        name: '羊毛針織毛衣組.png',
+        url: 'https://placehold.co/600x600/4f46e5/ffffff?text=%E7%BE%8A%E6%AF%9B%E9%87%9D%E7%B9%94%E6%AF%9B%E8%A1%A3',
+        uploadedBy: 'user-01',
+        uploadedByName: '陳小明',
+        uploadedAt: `${thisMonthPrefix}-03T11:32:00Z`
+      }
+    ],
     notes: '已放入防潮包',
     order: 2,
     createdBy: 'user-01',
@@ -273,7 +336,16 @@ const DEFAULT_ITEMS = [
     boxId: 'BOX-003',
     location: '廚房流理台',
     status: 'completed',
-    images: [],
+    images: [
+      {
+        id: 'img-item-004',
+        name: '手沖咖啡壺組.png',
+        url: 'https://placehold.co/600x600/e11d48/ffffff?text=%E6%89%8B%E6%B2%96%E5%92%96%E5%95%A1%E5%A3%BA%E7%B5%84',
+        uploadedBy: 'user-01',
+        uploadedByName: '陳小明',
+        uploadedAt: `${thisMonthPrefix}-04T14:42:00Z`
+      }
+    ],
     notes: '易碎品務必注意',
     order: 3,
     createdBy: 'user-01',
@@ -289,7 +361,16 @@ const DEFAULT_ITEMS = [
     boxId: '',
     location: '書房桌面',
     status: 'unpacked',
-    images: [],
+    images: [
+      {
+        id: 'img-item-005',
+        name: '機械式鍵盤.png',
+        url: 'https://placehold.co/600x600/0d9488/ffffff?text=%E6%A9%9F%E6%A2%B0%E5%BC%8F%E9%8D%B5%E7%9B%A4',
+        uploadedBy: 'user-01',
+        uploadedByName: '陳小明',
+        uploadedAt: `${thisMonthPrefix}-07T09:05:00Z`
+      }
+    ],
     notes: '目前仍在使用中，搬遷前一天再打包',
     order: 4,
     createdBy: 'user-01',
@@ -305,7 +386,16 @@ const DEFAULT_ITEMS = [
     boxId: '',
     location: '書房抽屜',
     status: 'pending',
-    images: [],
+    images: [
+      {
+        id: 'img-item-006',
+        name: '重要保固卡資料夾.png',
+        url: 'https://placehold.co/600x600/db2777/ffffff?text=%E4%BF%9D%E5%9B%BA%E5%8D%A1%E8%B3%87%E6%96%99%E5%A4%BE',
+        uploadedBy: 'user-admin',
+        uploadedByName: '林管理 (系統管理者)',
+        uploadedAt: `${thisMonthPrefix}-08T13:18:00Z`
+      }
+    ],
     notes: '需再次核對是否漏掉冷氣保固書',
     order: 5,
     createdBy: 'user-admin',
@@ -348,86 +438,40 @@ const DEFAULT_LOGS = [
 ];
 
 // ============================================================================
-// 3. 工具函式（日期格式化、圖片壓縮、狀態顏色對應、自動編號）
+// 4. 共用 UI 元件（安全圖片元件、Toast 提示、二次確認彈窗、圖片放大檢視器、圖片上傳元件）
 // ============================================================================
-const formatDate = (isoStr) => {
-  if (!isoStr) return '-';
-  try {
-    const d = new Date(isoStr);
-    return d.toLocaleString('zh-TW', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false
-    });
-  } catch {
-    return isoStr;
+const SafeImage = ({ src, alt, className, onClick, fallbackText }) => {
+  const [hasError, setHasError] = useState(false);
+
+  useEffect(() => {
+    setHasError(false);
+  }, [src]);
+
+  if (!src || hasError) {
+    return (
+      <div
+        onClick={onClick}
+        className={`bg-gradient-to-br from-indigo-500 via-blue-600 to-slate-700 text-white flex flex-col items-center justify-center p-3 text-center select-none ${className}`}
+      >
+        <Box className="w-7 h-7 text-white/85 mb-1 shrink-0" />
+        <span className="text-xs font-semibold leading-tight line-clamp-2 drop-shadow-xs">
+          {fallbackText || alt || '箱序 BoxFlow'}
+        </span>
+      </div>
+    );
   }
+
+  return (
+    <img
+      src={src}
+      alt={alt || '圖片'}
+      onClick={onClick}
+      onError={() => setHasError(true)}
+      className={className}
+    />
+  );
 };
 
-const getStatusBadgeClasses = (color) => {
-  const map = {
-    slate: 'bg-slate-100 text-slate-700 border-slate-200',
-    amber: 'bg-amber-50 text-amber-700 border-amber-200',
-    emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    rose: 'bg-rose-50 text-rose-700 border-rose-200',
-    blue: 'bg-blue-50 text-blue-700 border-blue-200',
-    indigo: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-    purple: 'bg-purple-50 text-purple-700 border-purple-200'
-  };
-  return map[color] || map.slate;
-};
-
-const generateNextId = (prefix, existingList) => {
-  let maxNum = 0;
-  existingList.forEach((item) => {
-    if (item.id && item.id.startsWith(prefix + '-')) {
-      const num = parseInt(item.id.replace(prefix + '-', ''), 10);
-      if (!isNaN(num) && num > maxNum) maxNum = num;
-    }
-  });
-  return `${prefix}-${String(maxNum + 1).padStart(3, '0')}`;
-};
-
-// 壓縮圖片以確保符合雲端文件大小限制並提供流暢預覽
-const compressImageFile = (file, maxWidth = 900, quality = 0.72) => {
-  return new Promise((resolve, reject) => {
-    const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
-    if (!validTypes.includes(file.type)) {
-      reject(new Error('僅支援 JPG、JPEG、PNG、WEBP 格式的圖片'));
-      return;
-    }
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('讀取圖片檔案失敗'));
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('無法解析圖片內容'));
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        let width = img.width;
-        let height = img.height;
-        if (width > maxWidth) {
-          height = Math.round((height * maxWidth) / width);
-          width = maxWidth;
-        }
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
-        const dataUrl = canvas.toDataURL('image/jpeg', quality);
-        resolve(dataUrl);
-      };
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
-  });
-};
-
-// ============================================================================
-// 4. 共用 UI 元件（Toast 提示、二次確認彈窗、圖片放大檢視器、圖片上傳元件）
-// ============================================================================
 const ToastContainer = ({ toasts, removeToast }) => (
   <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0">
     {toasts.map((t) => (
@@ -504,10 +548,11 @@ const ImageLightbox = ({ image, onClose }) => {
         >
           <X className="w-6 h-6" />
         </button>
-        <img
+        <SafeImage
           src={image.url}
           alt={image.name || '圖片預覽'}
-          className="max-h-[78vh] max-w-full rounded-xl shadow-2xl object-contain bg-slate-900"
+          fallbackText={image.name || '圖片預覽'}
+          className="max-h-[78vh] min-h-[260px] min-w-[300px] max-w-full rounded-xl shadow-2xl object-contain bg-slate-900"
         />
         <div className="mt-3 px-4 py-2 rounded-full bg-white/10 text-white/90 text-xs flex flex-wrap items-center gap-4 backdrop-blur-md">
           <span>上傳者：{image.uploadedByName || '系統使用者'}</span>
@@ -608,9 +653,10 @@ const MultiImageUploader = ({ images = [], onChange, currentUser, onToast, onPre
         <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
           {images.map((img) => (
             <div key={img.id} className="group relative aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
-              <img
+              <SafeImage
                 src={img.url}
                 alt={img.name}
+                fallbackText={img.name}
                 className="w-full h-full object-cover cursor-pointer transition-transform group-hover:scale-105"
                 onClick={() => onPreview(img)}
               />
@@ -687,11 +733,28 @@ const LoginView = ({ users, onLogin, isCloudReady }) => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 flex items-center justify-center p-4">
-      <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 bg-white rounded-3xl shadow-2xl overflow-hidden">
-        {/* 左側品牌視覺 */}
-        <div className="bg-gradient-to-br from-indigo-600 to-blue-700 p-8 sm:p-10 text-white flex flex-col justify-between">
-          <div>
+    <div
+      className="min-h-screen bg-slate-950 flex items-center justify-center p-4 relative overflow-hidden"
+      style={{
+        backgroundImage:
+          'radial-gradient(circle at 18% 20%, rgba(79, 70, 229, 0.35), transparent 42%), radial-gradient(circle at 82% 80%, rgba(14, 165, 233, 0.25), transparent 45%), linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px)',
+        backgroundSize: '100% 100%, 100% 100%, 36px 36px, 36px 36px'
+      }}
+    >
+      <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 bg-white rounded-3xl shadow-2xl overflow-hidden relative z-10">
+        {/* 左側品牌視覺與立體裝箱背景圖層 */}
+        <div className="relative bg-gradient-to-br from-indigo-600 via-indigo-700 to-blue-800 p-8 sm:p-10 text-white flex flex-col justify-between overflow-hidden">
+          {/* 裝飾性立體紙箱與倉儲網格背景 SVG */}
+          <svg
+            className="absolute -right-10 -bottom-10 w-80 h-80 text-white/10 pointer-events-none select-none"
+            viewBox="0 0 240 240"
+            fill="none"
+          >
+            <path d="M120 20L210 70V170L120 220L30 170V70L120 20Z" stroke="currentColor" strokeWidth="4" fill="currentColor" fillOpacity="0.15" />
+            <path d="M120 20V120M120 120L210 70M120 120L30 70M120 120V220" stroke="currentColor" strokeWidth="3.5" />
+            <path d="M75 45L165 95" stroke="currentColor" strokeWidth="3" strokeDasharray="6 6" />
+          </svg>
+          <div className="relative z-10">
             <div className="flex items-center gap-3 mb-8">
               <div className="w-11 h-11 rounded-2xl bg-white/15 backdrop-blur-md flex items-center justify-center border border-white/20">
                 <Box className="w-6 h-6 text-white" />
@@ -708,26 +771,26 @@ const LoginView = ({ users, onLogin, isCloudReady }) => {
               透過雲端裝箱紀錄、多圖外觀備份、即時狀態追蹤與權限管理，徹底告別物品遺失與找不到箱子的困擾。
             </p>
             <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="bg-white/10 rounded-xl p-3 border border-white/10">
+              <div className="bg-white/10 backdrop-blur-xs rounded-xl p-3 border border-white/15">
                 <div className="font-semibold mb-0.5">物品有紀錄</div>
                 <div className="text-indigo-100/80">自動編號與多圖存證</div>
               </div>
-              <div className="bg-white/10 rounded-xl p-3 border border-white/10">
+              <div className="bg-white/10 backdrop-blur-xs rounded-xl p-3 border border-white/15">
                 <div className="font-semibold mb-0.5">箱子有編號</div>
                 <div className="text-indigo-100/80">箱內清單一目了然</div>
               </div>
-              <div className="bg-white/10 rounded-xl p-3 border border-white/10">
+              <div className="bg-white/10 backdrop-blur-xs rounded-xl p-3 border border-white/15">
                 <div className="font-semibold mb-0.5">狀態可追蹤</div>
                 <div className="text-indigo-100/80">儀表板視覺化進度</div>
               </div>
-              <div className="bg-white/10 rounded-xl p-3 border border-white/10">
+              <div className="bg-white/10 backdrop-blur-xs rounded-xl p-3 border border-white/15">
                 <div className="font-semibold mb-0.5">管理有權限</div>
                 <div className="text-indigo-100/80">角色分權與操作日誌</div>
               </div>
             </div>
           </div>
 
-          <div className="mt-8 pt-4 border-t border-white/15 flex items-center justify-between text-xs text-indigo-100">
+          <div className="relative z-10 mt-8 pt-4 border-t border-white/15 flex items-center justify-between text-xs text-indigo-100">
             <span className="flex items-center gap-1.5">
               <Cloud className="w-4 h-4" />
               {isCloudReady ? '雲端資料庫已連線' : '本地示範模式'}
@@ -1309,9 +1372,10 @@ const ItemsView = ({
         <td className="py-3 px-3">
           <div className="flex items-center gap-3">
             {thumb ? (
-              <img
+              <SafeImage
                 src={thumb.url}
                 alt={item.itemName}
+                fallbackText={item.id}
                 onClick={() => onPreviewImage(thumb)}
                 className="w-11 h-11 rounded-xl object-cover border border-slate-200 cursor-pointer shrink-0 hover:opacity-90"
               />
@@ -1722,10 +1786,11 @@ const ItemsView = ({
                 {detailItem.images?.length > 0 ? (
                   <div className="grid grid-cols-3 gap-3">
                     {detailItem.images.map((img) => (
-                      <img
+                      <SafeImage
                         key={img.id}
                         src={img.url}
                         alt={img.name}
+                        fallbackText={detailItem.itemName}
                         onClick={() => onPreviewImage(img)}
                         className="aspect-square w-full object-cover rounded-xl border border-slate-200 cursor-pointer hover:opacity-90"
                       />
@@ -1948,17 +2013,18 @@ const BoxesView = ({
                 className="group bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md hover:border-indigo-300 transition-all overflow-hidden cursor-pointer flex flex-col"
               >
                 {/* 封面圖或佔位 */}
-                <div className="h-36 bg-slate-100 relative overflow-hidden flex items-center justify-center">
+                <div className="h-40 bg-slate-100 relative overflow-hidden flex items-center justify-center">
                   {cover ? (
-                    <img
+                    <SafeImage
                       src={cover.url}
                       alt={box.boxName}
+                      fallbackText={`${box.id} ${box.boxName}`}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                   ) : (
-                    <div className="flex flex-col items-center text-slate-300">
-                      <Box className="w-12 h-12" />
-                      <span className="text-xs mt-1">尚未上傳箱子外觀照</span>
+                    <div className="w-full h-full bg-gradient-to-br from-slate-100 to-indigo-50/60 flex flex-col items-center justify-center text-slate-400">
+                      <Box className="w-11 h-11 text-indigo-300" />
+                      <span className="text-xs mt-1.5 font-medium text-slate-500">尚未上傳箱子外觀照</span>
                     </div>
                   )}
                   <div className="absolute top-3 left-3 flex items-center gap-2">
@@ -2162,12 +2228,13 @@ const BoxesView = ({
                   <h4 className="text-xs font-semibold text-slate-400 uppercase mb-2">箱子外觀照片</h4>
                   <div className="flex gap-3 overflow-x-auto pb-1">
                     {currentDetailBox.images.map((img) => (
-                      <img
+                      <SafeImage
                         key={img.id}
                         src={img.url}
                         alt={img.name}
+                        fallbackText={currentDetailBox.boxName}
                         onClick={() => onPreviewImage(img)}
-                        className="w-24 h-24 rounded-xl object-cover border border-slate-200 cursor-pointer shrink-0 hover:opacity-90"
+                        className="w-28 h-24 rounded-xl object-cover border border-slate-200 cursor-pointer shrink-0 hover:opacity-90"
                       />
                     ))}
                   </div>
@@ -2240,9 +2307,10 @@ const BoxesView = ({
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             {it.images?.[0] ? (
-                              <img
+                              <SafeImage
                                 src={it.images[0].url}
                                 alt={it.itemName}
+                                fallbackText={it.id}
                                 onClick={() => onPreviewImage(it.images[0])}
                                 className="w-12 h-12 rounded-lg object-cover border border-slate-200 cursor-pointer shrink-0"
                               />
