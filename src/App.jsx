@@ -68,13 +68,10 @@ import {
   Camera,
   Shield,
   FileText,
-  Check,
-  Filter,
   Clock,
   TrendingUp,
   Archive,
   Truck,
-  Home,
   Copy,
 } from 'lucide-react';
 
@@ -92,11 +89,14 @@ const USER_PROVIDED_FIREBASE_CONFIG = {
 };
 
 const firebaseConfig =
-  typeof __firebase_config !== 'undefined' && __firebase_config
-    ? JSON.parse(__firebase_config)
+  typeof globalThis !== 'undefined' && globalThis.__firebase_config
+    ? JSON.parse(globalThis.__firebase_config)
     : USER_PROVIDED_FIREBASE_CONFIG;
 
-const appId = typeof __app_id !== 'undefined' ? __app_id : 'boxflow-app';
+const appId =
+  typeof globalThis !== 'undefined' && globalThis.__app_id
+    ? globalThis.__app_id
+    : 'boxflow-app';
 
 const firebaseApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
 const auth = getAuth(firebaseApp);
@@ -198,7 +198,7 @@ async function hashPassword(plainText) {
         .map((b) => b.toString(16).padStart(2, '0'))
         .join('');
     }
-  } catch (err) {
+  } catch {
     // 若非安全環境 fallback 至確定性雜湊
   }
   let h = 2166136261;
@@ -345,16 +345,20 @@ function QRCodeSVG({ value = 'BF-001', size = 120, className = '' }) {
  */
 function AnimatedNumber({ value = 0, suffix = '' }) {
   const [display, setDisplay] = useState(0);
+  const prevValueRef = useRef(0);
+
   useEffect(() => {
     const target = Number(value) || 0;
     const duration = 550;
     const start = performance.now();
-    const initial = display;
+    const initial = prevValueRef.current;
     let rafId;
     const tick = (now) => {
       const progress = Math.min((now - start) / duration, 1);
       const eased = 1 - Math.pow(1 - progress, 3);
-      setDisplay(Math.round(initial + (target - initial) * eased));
+      const nextVal = Math.round(initial + (target - initial) * eased);
+      prevValueRef.current = nextVal;
+      setDisplay(nextVal);
       if (progress < 1) {
         rafId = requestAnimationFrame(tick);
       }
@@ -587,12 +591,12 @@ function ScannerModal({ isOpen, onClose, boxes, onFoundBox, addToast }) {
               if (codes && codes.length > 0 && codes[0].rawValue) {
                 lookupCode(codes[0].rawValue);
               }
-            } catch (_) {
+            } catch {
               // 忽略單幀偵測錯誤
             }
           }, 500);
         }
-      } catch (err) {
+      } catch {
         setCameraError('無法開啟相機權限，請於瀏覽器設定允許相機，或改用手動輸入箱號。');
       }
     };
@@ -956,7 +960,6 @@ function DashboardView({
   items,
   boxes,
   categories,
-  locations,
   activityLogs,
   darkMode,
   onNavigate,
@@ -4127,8 +4130,10 @@ export default function App() {
     let mounted = true;
     const initAuth = async () => {
       try {
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
+        const customToken =
+          typeof globalThis !== 'undefined' ? globalThis.__initial_auth_token : null;
+        if (customToken) {
+          await signInWithCustomToken(auth, customToken);
         } else {
           await signInAnonymously(auth);
         }
@@ -4263,7 +4268,7 @@ export default function App() {
         refId,
         createdAt: Date.now(),
       });
-    } catch (_) {
+    } catch {
       // 日誌寫入失敗不阻斷主流程
     }
   }, [fbUser]);
@@ -4903,7 +4908,7 @@ export default function App() {
         {/* 手機版側邊欄遮罩 */}
         {sidebarOpen && (
           <div
-            className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-xs lg:hidden"
+            className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-sm lg:hidden"
             onClick={() => setSidebarOpen(false)}
           />
         )}
