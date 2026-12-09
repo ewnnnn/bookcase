@@ -852,18 +852,8 @@ const LoginView = ({ users, onLogin, isCloudReady }) => {
       }}
     >
       <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 bg-white rounded-3xl shadow-2xl overflow-hidden relative z-10">
-        {/* 左側品牌視覺與立體裝箱背景圖層 */}
+        {/* 左側品牌視覺 */}
         <div className="relative bg-gradient-to-br from-indigo-600 via-indigo-700 to-blue-800 p-8 sm:p-10 text-white flex flex-col justify-between overflow-hidden">
-          {/* 裝飾性立體紙箱與倉儲網格背景 SVG */}
-          <svg
-            className="absolute -right-10 -bottom-10 w-80 h-80 text-white/10 pointer-events-none select-none"
-            viewBox="0 0 240 240"
-            fill="none"
-          >
-            <path d="M120 20L210 70V170L120 220L30 170V70L120 20Z" stroke="currentColor" strokeWidth="4" fill="currentColor" fillOpacity="0.15" />
-            <path d="M120 20V120M120 120L210 70M120 120L30 70M120 120V220" stroke="currentColor" strokeWidth="3.5" />
-            <path d="M75 45L165 95" stroke="currentColor" strokeWidth="3" strokeDasharray="6 6" />
-          </svg>
           <div className="relative z-10">
             <div className="flex items-center gap-3 mb-8">
               <div className="w-11 h-11 rounded-2xl bg-white/15 backdrop-blur-md flex items-center justify-center border border-white/20">
