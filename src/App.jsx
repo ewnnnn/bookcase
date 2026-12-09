@@ -734,11 +734,10 @@ const LoginView = ({ users, onLogin, isCloudReady }) => {
 
   return (
     <div
-      className="min-h-screen bg-slate-950 flex items-center justify-center p-4 relative overflow-hidden"
+      className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden"
       style={{
-        backgroundImage:
-          'radial-gradient(circle at 18% 20%, rgba(79, 70, 229, 0.35), transparent 42%), radial-gradient(circle at 82% 80%, rgba(14, 165, 233, 0.25), transparent 45%), linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px)',
-        backgroundSize: '100% 100%, 100% 100%, 36px 36px, 36px 36px'
+        background: 'linear-gradient(135deg, #0f172a 0%, #1e1b4b 48%, #0c4a6e 100%)',
+        backgroundColor: '#0f172a'
       }}
     >
       <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 bg-white rounded-3xl shadow-2xl overflow-hidden relative z-10">
