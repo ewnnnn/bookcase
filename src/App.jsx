@@ -13,34 +13,164 @@
     <!-- Chart.js for Dashboard Charts -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
-        body {
-            font-family: 'Inter', 'Noto Sans TC', sans-serif;
-            background-color: #f8fafc;
+        /* ==================== 1. 全域設計變數 (Design Tokens) ==================== */
+        :root {
+            --color-primary: #2563eb;
+            --color-primary-hover: #1d4ed8;
+            --color-primary-light: #eff6ff;
+            --color-sidebar-bg: #0f172a;
+            --color-sidebar-hover: #1e293b;
+            --color-surface: #ffffff;
+            --color-bg-main: #f8fafc;
+            --color-border: #e2e8f0;
+            --color-text-main: #1e293b;
+            --color-text-muted: #64748b;
+            --shadow-card: 0 1px 3px 0 rgba(15, 23, 42, 0.05), 0 1px 2px -1px rgba(15, 23, 42, 0.03);
+            --shadow-card-hover: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04);
+            --radius-xl: 1rem;
+            --radius-2xl: 1.25rem;
+            --transition-smooth: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
         }
-        /* Custom scrollbar */
+
+        /* ==================== 2. 基礎排版與捲軸樣式 ==================== */
+        * {
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--color-bg-main);
+            color: var(--color-text-main);
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+        }
+
+        /* 自訂細緻捲軸 */
         ::-webkit-scrollbar {
             width: 6px;
             height: 6px;
         }
         ::-webkit-scrollbar-track {
             background: #f1f5f9;
+            border-radius: 9999px;
         }
         ::-webkit-scrollbar-thumb {
             background: #cbd5e1;
-            border-radius: 3px;
+            border-radius: 9999px;
+            transition: background 0.2s ease;
         }
         ::-webkit-scrollbar-thumb:hover {
             background: #94a3b8;
         }
+
+        /* ==================== 3. 登入背景與玻璃擬態特效 ==================== */
+        .login-hero-bg {
+            background: radial-gradient(circle at top right, #1e3a8a 0%, #0f172a 45%, #020617 100%);
+            position: relative;
+            overflow: hidden;
+        }
+        .login-hero-bg::before {
+            content: '';
+            position: absolute;
+            width: 480px;
+            height: 480px;
+            background: radial-gradient(circle, rgba(37, 99, 235, 0.25) 0%, transparent 70%);
+            top: -120px;
+            right: -100px;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+        .login-hero-bg::after {
+            content: '';
+            position: absolute;
+            width: 360px;
+            height: 360px;
+            background: radial-gradient(circle, rgba(16, 185, 129, 0.15) 0%, transparent 70%);
+            bottom: -80px;
+            left: -80px;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+        }
+
+        /* ==================== 4. 卡片、按鈕與進度條微互動 ==================== */
+        .boxflow-card {
+            background-color: var(--color-surface);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-2xl);
+            box-shadow: var(--shadow-card);
+            transition: var(--transition-smooth);
+        }
+        .boxflow-card:hover {
+            box-shadow: var(--shadow-card-hover);
+            transform: translateY(-2px);
+            border-color: #cbd5e1;
+        }
+
+        /* 進度條動態流光特效 */
+        @keyframes shimmerProgress {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+        .progress-bar-animated {
+            background: linear-gradient(90deg, #34d399 0%, #6ee7b7 50%, #10b981 100%);
+            background-size: 200% 100%;
+            animation: shimmerProgress 3s infinite linear;
+        }
+
+        /* ==================== 5. 列表拖曳排序與彈窗進場動畫 ==================== */
         .draggable-row {
             cursor: grab;
+            transition: background-color 0.15s ease, transform 0.15s ease;
         }
         .draggable-row:active {
             cursor: grabbing;
+            background-color: #f1f5f9;
         }
         .drag-over {
-            border-top: 2px solid #2563eb;
-            background-color: #eff6ff;
+            border-top: 2px solid var(--color-primary) !important;
+            background-color: var(--color-primary-light) !important;
+        }
+
+        @keyframes modalFadeScale {
+            from {
+                opacity: 0;
+                transform: scale(0.96) translateY(8px);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+        .modal-animate {
+            animation: modalFadeScale 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* 列印樣式優化（方便使用者直接列印裝箱清單貼在紙箱外） */
+        @media print {
+            aside, header, #header-actions, .no-print {
+                display: none !important;
+            }
+            main {
+                width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .boxflow-card {
+                box-shadow: none !important;
+                border: 1px solid #cbd5e1 !important;
+            }
         }
     </style>
 </head>
@@ -50,8 +180,8 @@
     <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
     <!-- 登入畫面 (Login View) -->
-    <div id="login-view" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 p-4">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-100">
+    <div id="login-view" class="login-hero-bg min-h-screen flex items-center justify-center p-4">
+        <div class="glass-panel rounded-2xl shadow-2xl w-full max-w-md overflow-hidden relative z-10 modal-animate">
             <div class="p-8">
                 <div class="flex items-center justify-center gap-3 mb-6">
                     <div class="bg-blue-600 text-white p-3 rounded-xl shadow-lg shadow-blue-600/30">
@@ -200,7 +330,7 @@
 
     <!-- 1. 新增/編輯物品 Modal -->
     <div id="item-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4 overflow-y-auto">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden my-8">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden my-8 modal-animate">
             <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
                 <h3 id="item-modal-title" class="text-lg font-bold text-slate-900">新增物品資料</h3>
                 <button onclick="closeModal('item-modal')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
@@ -273,7 +403,7 @@
 
     <!-- 2. 物品詳細資料檢視 Modal -->
     <div id="item-detail-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4 overflow-y-auto">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden my-8">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden my-8 modal-animate">
             <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
                 <div class="flex items-center gap-2">
                     <span id="detail-item-id" class="px-2.5 py-1 bg-blue-100 text-blue-800 text-xs font-mono font-bold rounded-lg">ITM-001</span>
@@ -291,7 +421,7 @@
 
     <!-- 3. 新增/編輯箱子 Modal -->
     <div id="box-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4 overflow-y-auto">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden my-8">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden my-8 modal-animate">
             <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
                 <h3 id="box-modal-title" class="text-lg font-bold text-slate-900">建立新箱子</h3>
                 <button onclick="closeModal('box-modal')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
@@ -354,7 +484,7 @@
 
     <!-- 4. 箱子內容物管理與裝箱操作 Modal -->
     <div id="box-detail-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4 overflow-y-auto">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden my-8">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden my-8 modal-animate">
             <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
                 <div class="flex items-center gap-3">
                     <span id="view-box-id" class="px-2.5 py-1 bg-blue-600 text-white text-xs font-mono font-bold rounded-lg">BOX-001</span>
@@ -993,13 +1123,13 @@
                             </div>
                         </div>
                         <div class="w-full bg-blue-950/40 h-3 rounded-full overflow-hidden">
-                            <div class="bg-emerald-400 h-full rounded-full transition-all duration-500" style="width: ${completionRate}%"></div>
+                            <div class="progress-bar-animated h-full rounded-full transition-all duration-500" style="width: ${completionRate}%"></div>
                         </div>
                     </div>
 
                     <!-- 8大統計數據卡片 -->
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
+                        <div class="boxflow-card p-4">
                             <div class="flex items-center justify-between text-slate-500 mb-2">
                                 <span class="text-xs font-medium">物品總筆數 / 總件數</span>
                                 <div class="p-2 bg-blue-50 text-blue-600 rounded-lg"><i data-lucide="package" class="w-4 h-4"></i></div>
@@ -1007,7 +1137,7 @@
                             <div class="text-2xl font-bold text-slate-900">${totalItemRecords} <span class="text-xs font-normal text-slate-500">筆 (${totalItemsCount}件)</span></div>
                         </div>
 
-                        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
+                        <div class="boxflow-card p-4">
                             <div class="flex items-center justify-between text-slate-500 mb-2">
                                 <span class="text-xs font-medium">已建立箱子總數</span>
                                 <div class="p-2 bg-indigo-50 text-indigo-600 rounded-lg"><i data-lucide="boxes" class="w-4 h-4"></i></div>
@@ -1721,7 +1851,7 @@
                 const coverImg = box.images && box.images.length > 0 ? box.images[0].imageUrl : null;
 
                 return `
-                    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs hover:shadow-md transition overflow-hidden flex flex-col justify-between">
+                    <div class="boxflow-card overflow-hidden flex flex-col justify-between">
                         <div>
                             <!-- 箱子封面圖與狀態標籤 -->
                             <div class="relative h-40 bg-slate-100 border-b border-slate-100 overflow-hidden cursor-pointer" onclick="viewBoxDetail('${box.boxId}')">
