@@ -127,6 +127,116 @@ const DEFAULT_BOX_STATUSES = [
 const nowIso = () => new Date().toISOString();
 const thisMonthPrefix = new Date().toISOString().slice(0, 7); // YYYY-MM
 
+// ============================================================================
+// 2.1 工具函式（日期格式化、自動編號、狀態標籤樣式、本地 SVG 圖片產生器與圖片壓縮）
+// ============================================================================
+const formatDate = (isoString) => {
+  if (!isoString) return '-';
+  try {
+    const d = new Date(isoString);
+    if (isNaN(d.getTime())) return isoString;
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const hh = String(d.getHours()).padStart(2, '0');
+    const min = String(d.getMinutes()).padStart(2, '0');
+    return `${yyyy}/${mm}/${dd} ${hh}:${min}`;
+  } catch {
+    return isoString;
+  }
+};
+
+const generateNextId = (prefix, existingList = []) => {
+  let maxNum = 0;
+  existingList.forEach((item) => {
+    const match = String(item.id || '').match(new RegExp(`^${prefix}-(\\d+)$`));
+    if (match) {
+      const num = parseInt(match[1], 10);
+      if (num > maxNum) maxNum = num;
+    }
+  });
+  return `${prefix}-${String(maxNum + 1).padStart(3, '0')}`;
+};
+
+const getStatusBadgeClasses = (color) => {
+  switch (color) {
+    case 'emerald':
+      return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    case 'amber':
+      return 'bg-amber-50 text-amber-700 border-amber-200';
+    case 'blue':
+      return 'bg-blue-50 text-blue-700 border-blue-200';
+    case 'rose':
+      return 'bg-rose-50 text-rose-700 border-rose-200';
+    default:
+      return 'bg-slate-100 text-slate-700 border-slate-200';
+  }
+};
+
+// 產生零外部網路依賴的精緻立體插畫 Data URL（確保預設箱子與物品圖片 100% 載入）
+const createIllustrationDataUrl = (title, subtitle, colorStart, colorEnd) => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">
+    <defs>
+      <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="${colorStart}"/>
+        <stop offset="100%" stop-color="${colorEnd}"/>
+      </linearGradient>
+      <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+        <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+      </pattern>
+    </defs>
+    <rect width="800" height="500" fill="url(#bg)"/>
+    <rect width="800" height="500" fill="url(#grid)"/>
+    <circle cx="680" cy="110" r="140" fill="rgba(255,255,255,0.07)"/>
+    <circle cx="120" cy="420" r="110" fill="rgba(255,255,255,0.06)"/>
+    <g transform="translate(400, 175)">
+      <polygon points="0,-65 75,-25 75,55 0,95 -75,55 -75,-25" fill="rgba(255,255,255,0.16)" stroke="rgba(255,255,255,0.75)" stroke-width="3"/>
+      <polyline points="-75,-25 0,15 75,-25" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="3"/>
+      <line x1="0" y1="15" x2="0" y2="95" stroke="rgba(255,255,255,0.75)" stroke-width="3"/>
+      <line x1="-37" y1="-45" x2="37" y2="-5" stroke="rgba(255,255,255,0.5)" stroke-width="2.5" stroke-dasharray="5,5"/>
+    </g>
+    <text x="400" y="335" font-family="system-ui, -apple-system, sans-serif" font-size="30" font-weight="bold" fill="#ffffff" text-anchor="middle">${title}</text>
+    <text x="400" y="375" font-family="system-ui, -apple-system, sans-serif" font-size="18" fill="rgba(255,255,255,0.85)" text-anchor="middle">${subtitle}</text>
+  </svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+};
+
+const compressImageFile = (file) =>
+  new Promise((resolve, reject) => {
+    const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+    if (!validTypes.includes(file.type)) {
+      reject(new Error('僅支援 JPG、JPEG、PNG、WEBP 格式'));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 900;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', 0.8));
+      };
+      img.onerror = () => reject(new Error('圖片讀取失敗'));
+      img.src = event.target.result;
+    };
+    reader.onerror = () => reject(new Error('檔案讀取失敗'));
+    reader.readAsDataURL(file);
+  });
+
 const DEFAULT_USERS = [
   {
     id: 'user-admin',
@@ -171,8 +281,8 @@ const DEFAULT_BOXES = [
     images: [
       {
         id: 'img-box-001',
-        name: 'BOX-001_客廳電子設備箱外觀.png',
-        url: 'https://placehold.co/800x480/0891b2/ffffff?text=BOX-001+%E5%AE%A2%E5%BB%B3%E9%9B%BB%E5%AD%90%E8%A8%AD%E5%82%99%E7%AE%B1',
+        name: 'BOX-001_客廳電子設備箱外觀.svg',
+        url: createIllustrationDataUrl('BOX-001 客廳電子設備箱', '電子產品 ・ 客廳靠牆區（已封箱）', '#0891b2', '#1e3a8a'),
         uploadedBy: 'user-admin',
         uploadedByName: '林管理 (系統管理者)',
         uploadedAt: `${thisMonthPrefix}-02T09:18:00Z`
@@ -193,8 +303,8 @@ const DEFAULT_BOXES = [
     images: [
       {
         id: 'img-box-002',
-        name: 'BOX-002_秋冬衣物整理箱外觀.png',
-        url: 'https://placehold.co/800x480/4f46e5/ffffff?text=BOX-002+%E7%A7%8B%E5%86%AC%E8%A1%A3%E7%89%A9%E6%95%B4%E7%90%86%E7%AE%B1',
+        name: 'BOX-002_秋冬衣物整理箱外觀.svg',
+        url: createIllustrationDataUrl('BOX-002 秋冬衣物整理箱', '衣物用品 ・ 主臥室衣櫃旁（裝箱中）', '#4f46e5', '#312e81'),
         uploadedBy: 'user-01',
         uploadedByName: '陳小明',
         uploadedAt: `${thisMonthPrefix}-03T11:05:00Z`
@@ -215,8 +325,8 @@ const DEFAULT_BOXES = [
     images: [
       {
         id: 'img-box-003',
-        name: 'BOX-003_廚房陶瓷餐具箱外觀.png',
-        url: 'https://placehold.co/800x480/e11d48/ffffff?text=BOX-003+%E5%BB%9A%E6%88%BF%E9%99%B6%E7%93%B7%E9%A4%90%E5%85%B7%E7%AE%B1',
+        name: 'BOX-003_廚房陶瓷餐具箱外觀.svg',
+        url: createIllustrationDataUrl('BOX-003 廚房陶瓷餐具箱', '易碎物品 ・ 廚房中島旁（已完成）', '#e11d48', '#881337'),
         uploadedBy: 'user-01',
         uploadedByName: '陳小明',
         uploadedAt: `${thisMonthPrefix}-04T14:35:00Z`
@@ -237,8 +347,8 @@ const DEFAULT_BOXES = [
     images: [
       {
         id: 'img-box-004',
-        name: 'BOX-004_書房技術書籍與合約外觀.png',
-        url: 'https://placehold.co/800x480/2563eb/ffffff?text=BOX-004+%E6%9B%B8%E6%88%BF%E6%9B%B8%E7%B1%8D%E8%88%87%E5%90%88%E7%B4%84',
+        name: 'BOX-004_書房技術書籍與合約外觀.svg',
+        url: createIllustrationDataUrl('BOX-004 書房技術書籍與合約', '書籍文件 ・ 書房書桌下（未開始）', '#2563eb', '#1e40af'),
         uploadedBy: 'user-admin',
         uploadedByName: '林管理 (系統管理者)',
         uploadedAt: `${thisMonthPrefix}-06T08:50:00Z`
@@ -264,8 +374,8 @@ const DEFAULT_ITEMS = [
     images: [
       {
         id: 'img-item-001',
-        name: 'WiFi6路由器.png',
-        url: 'https://placehold.co/600x600/0891b2/ffffff?text=Wi-Fi+6+%E8%B7%AF%E7%94%B1%E5%99%A8',
+        name: 'WiFi6路由器.svg',
+        url: createIllustrationDataUrl('ITEM-001 Wi-Fi 6 路由器', '電子產品 ・ 數量 1 件', '#0891b2', '#155e75'),
         uploadedBy: 'user-admin',
         uploadedByName: '林管理 (系統管理者)',
         uploadedAt: `${thisMonthPrefix}-02T09:22:00Z`
@@ -289,8 +399,8 @@ const DEFAULT_ITEMS = [
     images: [
       {
         id: 'img-item-002',
-        name: '螢幕電源與HDMI線材.png',
-        url: 'https://placehold.co/600x600/0284c7/ffffff?text=HDMI+%E8%88%87%E9%9B%BB%E6%BA%90%E7%B7%9A',
+        name: '螢幕電源與HDMI線材.svg',
+        url: createIllustrationDataUrl('ITEM-002 螢幕電源與線材', '電子產品 ・ 數量 3 件', '#0284c7', '#075985'),
         uploadedBy: 'user-admin',
         uploadedByName: '林管理 (系統管理者)',
         uploadedAt: `${thisMonthPrefix}-02T10:12:00Z`
@@ -314,8 +424,8 @@ const DEFAULT_ITEMS = [
     images: [
       {
         id: 'img-item-003',
-        name: '羊毛針織毛衣組.png',
-        url: 'https://placehold.co/600x600/4f46e5/ffffff?text=%E7%BE%8A%E6%AF%9B%E9%87%9D%E7%B9%94%E6%AF%9B%E8%A1%A3',
+        name: '羊毛針織毛衣組.svg',
+        url: createIllustrationDataUrl('ITEM-003 羊毛針織毛衣組', '衣物用品 ・ 數量 5 件', '#4f46e5', '#3730a3'),
         uploadedBy: 'user-01',
         uploadedByName: '陳小明',
         uploadedAt: `${thisMonthPrefix}-03T11:32:00Z`
@@ -339,8 +449,8 @@ const DEFAULT_ITEMS = [
     images: [
       {
         id: 'img-item-004',
-        name: '手沖咖啡壺組.png',
-        url: 'https://placehold.co/600x600/e11d48/ffffff?text=%E6%89%8B%E6%B2%96%E5%92%96%E5%95%A1%E5%A3%BA%E7%B5%84',
+        name: '手沖咖啡壺組.svg',
+        url: createIllustrationDataUrl('ITEM-004 手沖咖啡壺組', '易碎物品 ・ 數量 2 件', '#e11d48', '#9f1239'),
         uploadedBy: 'user-01',
         uploadedByName: '陳小明',
         uploadedAt: `${thisMonthPrefix}-04T14:42:00Z`
@@ -364,8 +474,8 @@ const DEFAULT_ITEMS = [
     images: [
       {
         id: 'img-item-005',
-        name: '機械式鍵盤.png',
-        url: 'https://placehold.co/600x600/0d9488/ffffff?text=%E6%A9%9F%E6%A2%B0%E5%BC%8F%E9%8D%B5%E7%9B%A4',
+        name: '機械式鍵盤.svg',
+        url: createIllustrationDataUrl('ITEM-005 機械式鍵盤', '電子產品 ・ 尚未裝箱', '#0d9488', '#115e59'),
         uploadedBy: 'user-01',
         uploadedByName: '陳小明',
         uploadedAt: `${thisMonthPrefix}-07T09:05:00Z`
@@ -389,8 +499,8 @@ const DEFAULT_ITEMS = [
     images: [
       {
         id: 'img-item-006',
-        name: '重要保固卡資料夾.png',
-        url: 'https://placehold.co/600x600/db2777/ffffff?text=%E4%BF%9D%E5%9B%BA%E5%8D%A1%E8%B3%87%E6%96%99%E5%A4%BE',
+        name: '重要保固卡資料夾.svg',
+        url: createIllustrationDataUrl('ITEM-006 保固卡資料夾', '貴重物品 ・ 待確認', '#db2777', '#831843'),
         uploadedBy: 'user-admin',
         uploadedByName: '林管理 (系統管理者)',
         uploadedAt: `${thisMonthPrefix}-08T13:18:00Z`
@@ -734,10 +844,11 @@ const LoginView = ({ users, onLogin, isCloudReady }) => {
 
   return (
     <div
-      className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden"
+      className="min-h-screen bg-slate-950 flex items-center justify-center p-4 relative overflow-hidden"
       style={{
-        background: 'linear-gradient(135deg, #0f172a 0%, #1e1b4b 48%, #0c4a6e 100%)',
-        backgroundColor: '#0f172a'
+        backgroundImage:
+          'radial-gradient(circle at 18% 20%, rgba(79, 70, 229, 0.35), transparent 42%), radial-gradient(circle at 82% 80%, rgba(14, 165, 233, 0.25), transparent 45%), linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px)',
+        backgroundSize: '100% 100%, 100% 100%, 36px 36px, 36px 36px'
       }}
     >
       <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 bg-white rounded-3xl shadow-2xl overflow-hidden relative z-10">
