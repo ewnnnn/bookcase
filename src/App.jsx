@@ -1,11 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import {
-  getAuth,
-  signInAnonymously,
-  signInWithCustomToken,
-  onAuthStateChanged,
-} from 'firebase/auth';
+import { getAuth, signInAnonymously, onAuthStateChanged } from 'firebase/auth';
 import {
   getFirestore,
   collection,
@@ -16,69 +11,77 @@ import {
   deleteDoc,
   onSnapshot,
   writeBatch,
+  query,
+  orderBy,
+  limit,
 } from 'firebase/firestore';
+import {
+  LayoutDashboard,
+  Package,
+  Box,
+  Tags,
+  ClipboardCheck,
+  MapPin,
+  Calendar as CalendarIcon,
+  BarChart3,
+  Settings,
+  Search,
+  Plus,
+  Edit3,
+  Trash2,
+  Eye,
+  QrCode,
+  Camera,
+  Download,
+  Printer,
+  Sun,
+  Moon,
+  LogOut,
+  Lock,
+  Menu,
+  X,
+  CheckCircle2,
+  AlertTriangle,
+  AlertCircle,
+  Info,
+  Wifi,
+  WifiOff,
+  RefreshCw,
+  ArrowRightLeft,
+  ChevronLeft,
+  ChevronRight,
+  Layers,
+  ShieldCheck,
+  Sparkles,
+  FileSpreadsheet,
+  FileText,
+  TrendingUp,
+  Copy,
+  Check,
+  SlidersHorizontal,
+  SwitchCamera,
+} from 'lucide-react';
 import {
   ResponsiveContainer,
   AreaChart,
   Area,
+  BarChart,
+  Bar,
   PieChart,
   Pie,
   Cell,
-  BarChart,
-  Bar,
   XAxis,
   YAxis,
-  Tooltip,
   CartesianGrid,
+  Tooltip,
   Legend,
 } from 'recharts';
-import {
-  Package,
-  Box,
-  LayoutDashboard,
-  Tags,
-  MapPin,
-  Calendar,
-  BarChart3,
-  Settings,
-  Search,
-  QrCode,
-  Plus,
-  Edit2,
-  Trash2,
-  Eye,
-  Printer,
-  Download,
-  Sun,
-  Moon,
-  Menu,
-  X,
-  LogOut,
-  Lock,
-  CheckCircle2,
-  AlertTriangle,
-  Info,
-  ChevronLeft,
-  ChevronRight,
-  ArrowRightLeft,
-  Layers,
-  Wifi,
-  WifiOff,
-  RefreshCw,
-  Camera,
-  Shield,
-  FileText,
-  Clock,
-  TrendingUp,
-  Archive,
-  Truck,
-  Copy,
-} from 'lucide-react';
 
-/* ============================================================================
- * 1. FIREBASE 初始化與設定
- * ========================================================================== */
-const USER_PROVIDED_FIREBASE_CONFIG = {
+// ============================================================================
+// 1. 常數設定與 Firebase 初始化
+// ============================================================================
+
+const DEFAULT_FIREBASE_CONFIG = {
   apiKey: 'AIzaSyBh9Um8hFFQ0vSimvmdpc7wY5aAbYDGUDU',
   authDomain: 'book-c8b96.firebaseapp.com',
   projectId: 'book-c8b96',
@@ -88,27 +91,14 @@ const USER_PROVIDED_FIREBASE_CONFIG = {
   measurementId: 'G-G8B18SJWE5',
 };
 
-const firebaseConfig =
-  typeof globalThis !== 'undefined' && globalThis.__firebase_config
-    ? JSON.parse(globalThis.__firebase_config)
-    : USER_PROVIDED_FIREBASE_CONFIG;
+const THEME_PRESETS = [
+  { id: 'retro', name: '復古暖紙', primary: '#b45309', accent: '#0f766e' },
+  { id: 'indigo', name: '箱序藍紫', primary: '#6366f1', accent: '#06b6d4' },
+  { id: 'emerald', name: '森系青綠', primary: '#10b981', accent: '#0ea5e9' },
+  { id: 'rose', name: '暖陽珊瑚', primary: '#f43f5e', accent: '#f59e0b' },
+  { id: 'violet', name: '星雲紫羅蘭', primary: '#8b5cf6', accent: '#ec4899' },
+];
 
-const appId =
-  typeof globalThis !== 'undefined' && globalThis.__app_id
-    ? globalThis.__app_id
-    : 'boxflow-app';
-
-const firebaseApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
-const auth = getAuth(firebaseApp);
-const db = getFirestore(firebaseApp);
-
-// 嚴格遵循 Firestore 路徑規範: /artifacts/{appId}/public/data/{collectionName}
-const getColRef = (name) => collection(db, 'artifacts', appId, 'public', 'data', name);
-const getDocRef = (name, id) => doc(db, 'artifacts', appId, 'public', 'data', name, id);
-
-/* ============================================================================
- * 2. 系統常數與預設資料定義
- * ========================================================================== */
 const ITEM_STATUSES = [
   '尚未整理',
   '待打包',
@@ -120,6 +110,8 @@ const ITEM_STATUSES = [
   '已拆箱',
   '已完成',
 ];
+
+const BOX_TYPES = ['紙箱', '塑膠箱', '收納箱', '行李箱', '文件箱', '特殊箱', '其他'];
 
 const BOX_STATUSES = [
   '尚未使用',
@@ -134,80 +126,110 @@ const BOX_STATUSES = [
   '已完成',
 ];
 
-const BOX_TYPES = ['紙箱', '塑膠箱', '收納箱', '行李箱', '文件箱', '特殊箱', '其他'];
 const IMPORTANCE_LEVELS = ['一般', '重要', '非常重要'];
-const UNIT_OPTIONS = ['件', '個', '組', '本', '雙', '盒', '包', '台', '張', '瓶'];
+const UNIT_OPTIONS = ['件', '個', '組', '盒', '本', '袋', '台', '支', '套'];
 
-const STATUS_COLORS = {
-  尚未整理: '#94a3b8',
-  尚未使用: '#94a3b8',
-  待打包: '#f59e0b',
-  整理中: '#f59e0b',
-  打包中: '#3b82f6',
-  裝箱中: '#3b82f6',
-  待封箱: '#6366f1',
-  已裝箱: '#06b6d4',
-  已封箱: '#8b5cf6',
-  待搬運: '#ec4899',
-  搬運中: '#f97316',
-  已抵達: '#14b8a6',
-  已送達: '#14b8a6',
-  已拆箱: '#84cc16',
-  已完成: '#10b981',
+const DEFAULT_CATEGORIES = [
+  { name: '衣物', icon: '👕', color: '#3b82f6', description: '四季服飾、鞋帽與配件', defaultLocation: '臥室' },
+  { name: '書籍', icon: '📚', color: '#8b5cf6', description: '各類書籍、雜誌與筆記本', defaultLocation: '客廳' },
+  { name: '文件', icon: '📄', color: '#64748b', description: '重要證件、合約與帳單', defaultLocation: '辦公室' },
+  { name: '電子產品', icon: '💻', color: '#0ea5e9', description: '3C 設備、線材與充電器', defaultLocation: '客廳' },
+  { name: '廚房用品', icon: '🍳', color: '#f97316', description: '鍋碗瓢盆與烹飪器材', defaultLocation: '廚房' },
+  { name: '生活用品', icon: '🧴', color: '#10b981', description: '日常清潔與消耗品', defaultLocation: '儲藏室' },
+  { name: '家具', icon: '🪑', color: '#b45309', description: '小型家具與五金零件', defaultLocation: '客廳' },
+  { name: '裝飾品', icon: '🖼️', color: '#ec4899', description: '畫作、擺飾與紀念品', defaultLocation: '客廳' },
+  { name: '易碎物品', icon: '🫧', color: '#ef4444', description: '玻璃、陶瓷等需防撞物品', defaultLocation: '廚房' },
+  { name: '貴重物品', icon: '💎', color: '#eab308', description: '珠寶、手錶與高價收藏', defaultLocation: '臥室' },
+  { name: '其他', icon: '📦', color: '#78716c', description: '其他未歸類物品', defaultLocation: '儲藏室' },
+];
+
+const DEFAULT_LOCATIONS = [
+  { name: '原住所', color: '#64748b', description: '目前居住地點' },
+  { name: '新住所', color: '#10b981', description: '搬遷目標新家' },
+  { name: '客廳', color: '#f59e0b', description: '公共起居空間' },
+  { name: '臥室', color: '#6366f1', description: '主臥與次臥' },
+  { name: '廚房', color: '#f97316', description: '廚房與餐廳區域' },
+  { name: '儲藏室', color: '#8b5cf6', description: '雜物與備品存放區' },
+  { name: '倉庫', color: '#78716c', description: '外部倉儲空間' },
+  { name: '辦公室', color: '#0ea5e9', description: '書房或工作區' },
+];
+
+const CHART_COLORS = [
+  '#b45309',
+  '#0f766e',
+  '#6366f1',
+  '#f59e0b',
+  '#10b981',
+  '#ec4899',
+  '#0ea5e9',
+  '#ef4444',
+  '#8b5cf6',
+  '#64748b',
+];
+
+const LS_KEYS = {
+  AUTH: 'boxflow_auth_session',
+  DARK: 'boxflow_dark_mode',
+  DRAFT: 'boxflow_item_draft',
 };
 
-const DEFAULT_CATEGORIES_SEED = [
-  { name: '衣物', icon: '👕', color: '#3b82f6', description: '日常服飾、外套、鞋帽配件', defaultLocation: '臥室', notes: '建議使用真空壓縮袋防潮' },
-  { name: '書籍', icon: '📚', color: '#8b5cf6', description: '各類書籍、雜誌與筆記本', defaultLocation: '客廳', notes: '書籍較重，請使用小箱分裝' },
-  { name: '文件', icon: '📄', color: '#f59e0b', description: '證件、合約、帳單與重要資料', defaultLocation: '辦公室', notes: '請標註重要並隨身攜帶' },
-  { name: '電子產品', icon: '💻', color: '#06b6d4', description: '電腦、手機、線材與3C配件', defaultLocation: '辦公室', notes: '需防震包材保護' },
-  { name: '廚房用品', icon: '🍽️', color: '#ef4444', description: '鍋碗瓢盆、餐具與小家電', defaultLocation: '廚房', notes: '碗盤須以氣泡紙單獨包裹' },
-  { name: '生活用品', icon: '🧴', color: '#10b981', description: '清潔沐浴、日用耗材', defaultLocation: '儲藏室', notes: '液體類請加強封口防漏' },
-  { name: '易碎物品', icon: '🏺', color: '#ec4899', description: '玻璃、陶瓷、精密擺飾', defaultLocation: '客廳', notes: '箱外務必貼上易碎標籤' },
-  { name: '貴重物品', icon: '💎', color: '#eab308', description: '珠寶、名錶、收藏品', defaultLocation: '臥室', notes: '建議親自保管搬運' },
-  { name: '其他', icon: '📦', color: '#64748b', description: '其他未分類物品', defaultLocation: '儲藏室', notes: '' },
-];
+const SUGGESTED_FIRESTORE_RULES = `rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{collectionName}/{docId} {
+      allow read, write: if request.auth != null
+        && collectionName in [
+          'settings', 'items', 'boxes',
+          'categories', 'locations',
+          'activity_logs', 'packing_records'
+        ];
+    }
+  }
+}`;
 
-const DEFAULT_LOCATIONS_SEED = [
-  { name: '原住所', color: '#64748b', description: '目前居住地址（出發地）' },
-  { name: '新住所', color: '#10b981', description: '搬家目的地新居' },
-  { name: '客廳', color: '#3b82f6', description: '公共起居空間' },
-  { name: '臥室', color: '#8b5cf6', description: '主臥與次臥空間' },
-  { name: '廚房', color: '#ef4444', description: '料理與餐廳區域' },
-  { name: '儲藏室', color: '#f59e0b', description: '雜物與換季物品存放處' },
-  { name: '辦公室', color: '#06b6d4', description: '書房與工作區域' },
-];
+// ============================================================================
+// 2. 工具函式
+// ============================================================================
 
-const THEME_PRESETS = [
-  { id: 'indigo', name: '箱序藍紫', primary: '#6366f1', accent: '#06b6d4' },
-  { id: 'emerald', name: '森系青綠', primary: '#10b981', accent: '#0ea5e9' },
-  { id: 'rose', name: '暖陽珊瑚', primary: '#f43f5e', accent: '#f59e0b' },
-  { id: 'violet', name: '星雲紫羅蘭', primary: '#8b5cf6', accent: '#ec4899' },
-];
+function safeGetLS(key, fallback = null) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw !== null ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
 
-/* ============================================================================
- * 3. 工具函式（日期、雜湊、CSV 匯出、QR 矩陣）
- * ========================================================================== */
+function safeSetLS(key, value) {
+  try {
+    if (value === null || value === undefined) {
+      localStorage.removeItem(key);
+    } else {
+      localStorage.setItem(key, JSON.stringify(value));
+    }
+  } catch {
+    // 忽略隱私模式或儲存空間限制
+  }
+}
+
 async function hashPassword(plainText) {
-  const input = String(plainText || '').trim();
   try {
     if (typeof crypto !== 'undefined' && crypto.subtle) {
-      const data = new TextEncoder().encode(`boxflow_salt_v1::${input}`);
+      const data = new TextEncoder().encode(`boxflow_salt_v1:${plainText}`);
       const hashBuffer = await crypto.subtle.digest('SHA-256', data);
       return Array.from(new Uint8Array(hashBuffer))
         .map((b) => b.toString(16).padStart(2, '0'))
         .join('');
     }
   } catch {
-    // 若非安全環境 fallback 至確定性雜湊
+    // 退回簡易雜湊
   }
-  let h = 2166136261;
-  const salted = `boxflow_salt_v1::${input}`;
-  for (let i = 0; i < salted.length; i++) {
-    h ^= salted.charCodeAt(i);
-    h = Math.imul(h, 16777619);
+  let hash = 5381;
+  const str = `boxflow_salt_v1:${plainText}`;
+  for (let i = 0; i < str.length; i += 1) {
+    hash = (hash * 33) ^ str.charCodeAt(i);
   }
-  return `fb_${(h >>> 0).toString(16)}`;
+  return `fb_${(hash >>> 0).toString(16)}`;
 }
 
 function formatDate(ts) {
@@ -231,15 +253,14 @@ function formatDateTime(ts) {
 
 function exportCSV(filename, headers, rows) {
   const escapeCell = (val) => {
-    const str = val === null || val === undefined ? '' : String(val);
-    if (/[",\n\r]/.test(str)) {
+    const str = String(val ?? '');
+    if (/[",\n]/.test(str)) {
       return `"${str.replace(/"/g, '""')}"`;
     }
     return str;
   };
   const csvContent =
-    '\uFEFF' +
-    [headers.map(escapeCell).join(','), ...rows.map((r) => r.map(escapeCell).join(','))].join('\n');
+    '\uFEFF' + [headers.map(escapeCell).join(','), ...rows.map((r) => r.map(escapeCell).join(','))].join('\n');
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -251,87 +272,97 @@ function exportCSV(filename, headers, rows) {
   URL.revokeObjectURL(url);
 }
 
-/**
- * 確定性 SVG QR Code 視覺產生器（附標準定位角與可列印高對比矩陣）
- */
-function QRCodeSVG({ value = 'BF-001', size = 120, className = '' }) {
-  const modules = 21;
+function getStatusBadgeClass(status) {
+  const map = {
+    尚未整理: 'bg-slate-500/15 text-slate-600 dark:text-slate-300',
+    尚未使用: 'bg-slate-500/15 text-slate-600 dark:text-slate-300',
+    待打包: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+    整理中: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+    打包中: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
+    裝箱中: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
+    待封箱: 'bg-orange-500/15 text-orange-700 dark:text-orange-300',
+    已裝箱: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300',
+    已封箱: 'bg-violet-500/15 text-violet-700 dark:text-violet-300',
+    待搬運: 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300',
+    搬運中: 'bg-blue-500/15 text-blue-700 dark:text-blue-300',
+    已抵達: 'bg-teal-500/15 text-teal-700 dark:text-teal-300',
+    已送達: 'bg-teal-500/15 text-teal-700 dark:text-teal-300',
+    已拆箱: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+    已完成: 'bg-green-500/15 text-green-700 dark:text-green-300',
+  };
+  return map[status] || 'bg-slate-500/15 text-slate-600 dark:text-slate-300';
+}
+
+function getFirebaseConfig() {
+  try {
+    if (typeof globalThis !== 'undefined' && globalThis.__firebase_config) {
+      return typeof globalThis.__firebase_config === 'string'
+        ? JSON.parse(globalThis.__firebase_config)
+        : globalThis.__firebase_config;
+    }
+  } catch {
+    // 退回預設設定
+  }
+  return DEFAULT_FIREBASE_CONFIG;
+}
+
+// 產生離線可用的視覺識別碼 QR 風格 SVG（以箱號字串決定唯一圖騰，亦可搭配條碼列印）
+function BoxCodeVisualQR({ code = 'BF-001', size = 96 }) {
+  const cells = 15;
   const grid = useMemo(() => {
-    const matrix = Array.from({ length: modules }, () => Array(modules).fill(false));
+    const matrix = Array.from({ length: cells }, () => Array(cells).fill(false));
     const drawFinder = (r0, c0) => {
-      for (let r = 0; r < 7; r++) {
-        for (let c = 0; c < 7; c++) {
-          const isBorder = r === 0 || r === 6 || c === 0 || c === 6;
-          const isCenter = r >= 2 && r <= 4 && c >= 2 && c <= 4;
-          matrix[r0 + r][c0 + c] = isBorder || isCenter;
+      for (let r = 0; r < 5; r += 1) {
+        for (let c = 0; c < 5; c += 1) {
+          const border = r === 0 || r === 4 || c === 0 || c === 4;
+          const center = r === 2 && c === 2;
+          matrix[r0 + r][c0 + c] = border || center;
         }
       }
     };
     drawFinder(0, 0);
-    drawFinder(0, modules - 7);
-    drawFinder(modules - 7, 0);
+    drawFinder(0, cells - 5);
+    drawFinder(cells - 5, 0);
 
-    // Timing patterns
-    for (let i = 8; i < modules - 8; i++) {
-      matrix[6][i] = i % 2 === 0;
-      matrix[i][6] = i % 2 === 0;
+    let seed = 2166136261;
+    for (let i = 0; i < code.length; i += 1) {
+      seed ^= code.charCodeAt(i);
+      seed = Math.imul(seed, 16777619);
     }
 
-    // Seed PRNG from value
-    let seed = 0x811c9dc5;
-    const str = String(value || 'BOXFLOW');
-    for (let i = 0; i < str.length; i++) {
-      seed ^= str.charCodeAt(i);
-      seed = Math.imul(seed, 0x01000193);
-    }
-    const nextBit = () => {
-      seed ^= seed << 13;
-      seed ^= seed >>> 17;
-      seed ^= seed << 5;
-      return (seed >>> 0) % 2 === 0;
-    };
-
-    const isReserved = (r, c) =>
-      (r < 8 && c < 8) ||
-      (r < 8 && c >= modules - 8) ||
-      (r >= modules - 8 && c < 8) ||
-      r === 6 ||
-      c === 6;
-
-    for (let r = 0; r < modules; r++) {
-      for (let c = 0; c < modules; c++) {
-        if (!isReserved(r, c)) {
-          matrix[r][c] = nextBit();
+    for (let r = 0; r < cells; r += 1) {
+      for (let c = 0; c < cells; c += 1) {
+        const inFinder =
+          (r < 6 && c < 6) || (r < 6 && c >= cells - 6) || (r >= cells - 6 && c < 6);
+        if (!inFinder) {
+          seed ^= (r * 31 + c * 17) ^ (seed >>> 7);
+          seed = Math.imul(seed, 16777619);
+          matrix[r][c] = (seed & 1) === 1;
         }
       }
     }
     return matrix;
-  }, [value]);
+  }, [code]);
 
-  const cellSize = 10;
-  const total = (modules + 2) * cellSize;
-
+  const cellSize = size / cells;
   return (
     <svg
       width={size}
       height={size}
-      viewBox={`0 0 ${total} ${total}`}
-      className={className}
-      role="img"
-      aria-label={`QR Code for ${value}`}
+      viewBox={`0 0 ${size} ${size}`}
+      className="rounded-lg bg-white p-1.5 border border-slate-200 shadow-sm shrink-0"
+      aria-label={`箱號 ${code} 識別碼`}
     >
-      <rect width={total} height={total} fill="#ffffff" rx="8" />
       {grid.map((row, r) =>
-        row.map((on, c) =>
-          on ? (
+        row.map((filled, c) =>
+          filled ? (
             <rect
               key={`${r}-${c}`}
-              x={(c + 1) * cellSize}
-              y={(r + 1) * cellSize}
-              width={cellSize}
-              height={cellSize}
-              fill="#0f172a"
-              rx="1.2"
+              x={c * cellSize}
+              y={r * cellSize}
+              width={cellSize + 0.2}
+              height={cellSize + 0.2}
+              fill="#111827"
             />
           ) : null
         )
@@ -340,32 +371,66 @@ function QRCodeSVG({ value = 'BF-001', size = 120, className = '' }) {
   );
 }
 
-/**
- * 統計數字遞增動畫元件
- */
-function AnimatedNumber({ value = 0, suffix = '' }) {
+function openPrintWindow(title, htmlBody) {
+  const win = window.open('', '_blank', 'width=960,height=720');
+  if (!win) return false;
+  win.document.write(`<!DOCTYPE html>
+  <html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <title>${title}</title>
+    <style>
+      body { font-family: "Noto Sans TC", sans-serif; color: #1f2937; padding: 24px; }
+      h1, h2, h3 { margin: 0 0 8px 0; }
+      table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+      th, td { border: 1px solid #cbd5e1; padding: 8px; text-align: left; }
+      th { background: #f8fafc; }
+      .page-break { page-break-after: always; margin-bottom: 32px; border-bottom: 1px dashed #cbd5e1; padding-bottom: 24px; }
+      .label-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+      .label-card { border: 2px solid #1e293b; border-radius: 12px; padding: 16px; page-break-inside: avoid; }
+      .code { font-size: 26px; font-weight: 800; letter-spacing: 1px; }
+      .meta { font-size: 13px; color: #475569; margin-top: 6px; }
+      @media print { .no-print { display: none; } .page-break { border-bottom: none; } }
+    </style>
+  </head>
+  <body>
+    <div class="no-print" style="margin-bottom:16px;text-align:right;">
+      <button onclick="window.print()" style="padding:8px 16px;background:#b45309;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:bold;">
+        列印 / 另存為 PDF
+      </button>
+    </div>
+    ${htmlBody}
+  </body>
+  </html>`);
+  win.document.close();
+  return true;
+}
+
+// ============================================================================
+// 3. 共用 UI 元件
+// ============================================================================
+
+function AnimatedNumber({ value, suffix = '' }) {
   const [display, setDisplay] = useState(0);
-  const prevValueRef = useRef(0);
+  const target = Number(value) || 0;
 
   useEffect(() => {
-    const target = Number(value) || 0;
-    const duration = 550;
-    const start = performance.now();
-    const initial = prevValueRef.current;
-    let rafId;
+    let frameId;
+    const duration = 500;
+    const startTime = performance.now();
+    const startVal = 0;
+
     const tick = (now) => {
-      const progress = Math.min((now - start) / duration, 1);
+      const progress = Math.min((now - startTime) / duration, 1);
       const eased = 1 - Math.pow(1 - progress, 3);
-      const nextVal = Math.round(initial + (target - initial) * eased);
-      prevValueRef.current = nextVal;
-      setDisplay(nextVal);
+      setDisplay(Math.round(startVal + (target - startVal) * eased));
       if (progress < 1) {
-        rafId = requestAnimationFrame(tick);
+        frameId = requestAnimationFrame(tick);
       }
     };
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [value]);
+    frameId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frameId);
+  }, [target]);
 
   return (
     <span>
@@ -375,77 +440,41 @@ function AnimatedNumber({ value = 0, suffix = '' }) {
   );
 }
 
-/* ============================================================================
- * 4. 通用 UI 元件（Modal、Toast、EmptyState、StatusBadge）
- * ========================================================================== */
-function StatusBadge({ status }) {
-  const color = STATUS_COLORS[status] || '#64748b';
-  return (
-    <span
-      className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap"
-      style={{
-        backgroundColor: `${color}22`,
-        color: color,
-        border: `1px solid ${color}44`,
-      }}
-    >
-      <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: color }} />
-      {status}
-    </span>
-  );
-}
-
-function EmptyState({ icon: Icon, title, description, actionLabel, onAction }) {
-  return (
-    <div className="bf-glass rounded-2xl p-10 text-center flex flex-col items-center justify-center border border-dashed border-slate-300 dark:border-slate-700">
-      <div className="w-16 h-16 rounded-2xl bg-indigo-500/10 text-indigo-500 flex items-center justify-center mb-4">
-        <Icon className="w-8 h-8" />
-      </div>
-      <h3 className="text-lg font-bold mb-1">{title}</h3>
-      <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mb-5">{description}</p>
-      {actionLabel && onAction && (
-        <button onClick={onAction} className="bf-btn-primary inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold">
-          <Plus className="w-4 h-4" />
-          {actionLabel}
-        </button>
-      )}
-    </div>
-  );
-}
-
-function Modal({ isOpen, onClose, title, subtitle, maxWidth = 'max-w-2xl', children }) {
+function Modal({ open, onClose, title, subtitle, size = 'md', children }) {
   useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e) => {
+    if (!open) return undefined;
+    const handleKey = (e) => {
       if (e.key === 'Escape') onClose();
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [open, onClose]);
 
-  if (!isOpen) return null;
+  if (!open) return null;
+  const maxWidthClass =
+    size === 'lg' ? 'max-w-3xl' : size === 'xl' ? 'max-w-4xl' : size === 'sm' ? 'max-w-md' : 'max-w-xl';
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/60 backdrop-blur-sm bf-fade-in"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      onClick={onClose}
     >
       <div
-        className={`w-full ${maxWidth} max-h-[92vh] flex flex-col rounded-2xl shadow-2xl bf-modal-card bf-scale-in overflow-hidden`}
+        className={`w-full ${maxWidthClass} max-h-[90vh] flex flex-col rounded-2xl bf-modal-surface shadow-2xl border overflow-hidden bf-scale-in`}
+        onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200/80 dark:border-slate-700/80">
+        <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-slate-200/70 dark:border-slate-700/70">
           <div>
-            <h2 className="text-lg font-bold tracking-tight">{title}</h2>
+            <h3 className="text-lg font-bold tracking-tight">{title}</h3>
             {subtitle && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{subtitle}</p>}
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-xl hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition"
+            className="p-2 rounded-xl hover:bg-slate-200/60 dark:hover:bg-slate-700/60 transition"
             aria-label="關閉視窗"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
         <div className="p-5 overflow-y-auto flex-1">{children}</div>
@@ -454,416 +483,50 @@ function Modal({ isOpen, onClose, title, subtitle, maxWidth = 'max-w-2xl', child
   );
 }
 
-function ToastContainer({ toasts, onRemove }) {
+function EmptyState({ icon: Icon, title, description, actionLabel, onAction }) {
   return (
-    <div className="fixed top-4 right-4 z-[100] flex flex-col gap-2.5 max-w-sm w-[calc(100%-2rem)] pointer-events-none no-print">
-      {toasts.map((t) => {
-        const iconMap = {
-          success: <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />,
-          error: <AlertTriangle className="w-5 h-5 text-rose-500 shrink-0" />,
-          warning: <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0" />,
-          info: <Info className="w-5 h-5 text-sky-500 shrink-0" />,
-        };
-        return (
-          <div
-            key={t.id}
-            className="pointer-events-auto bf-modal-card rounded-xl px-4 py-3 shadow-xl border border-slate-200/80 dark:border-slate-700/80 flex items-center gap-3 bf-slide-in"
-          >
-            {iconMap[t.type] || iconMap.info}
-            <p className="text-sm font-medium flex-1">{t.message}</p>
-            <button
-              onClick={() => onRemove(t.id)}
-              className="p-1 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-700/60"
-            >
-              <X className="w-4 h-4 opacity-60" />
-            </button>
-          </div>
-        );
-      })}
+    <div className="bf-glass rounded-2xl p-10 text-center flex flex-col items-center justify-center gap-3">
+      <div className="w-14 h-14 rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+        <Icon className="w-7 h-7" />
+      </div>
+      <h4 className="text-base font-bold">{title}</h4>
+      <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md">{description}</p>
+      {actionLabel && onAction && (
+        <button
+          type="button"
+          onClick={onAction}
+          className="bf-btn-primary mt-2 px-4 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-2"
+        >
+          <Plus className="w-4 h-4" />
+          {actionLabel}
+        </button>
+      )}
     </div>
   );
 }
 
-/* ============================================================================
- * 5. 相機條碼／QR Code 掃描 Modal
- * ========================================================================== */
-function ScannerModal({ isOpen, onClose, boxes, onFoundBox, addToast }) {
-  const videoRef = useRef(null);
-  const streamRef = useRef(null);
-  const scanTimerRef = useRef(null);
-  const lastCodeRef = useRef({ code: '', time: 0 });
-
-  const [facingMode, setFacingMode] = useState('environment');
-  const [cameraError, setCameraError] = useState('');
-  const [cameraActive, setCameraActive] = useState(false);
-  const [manualCode, setManualCode] = useState('');
-  const [searching, setSearching] = useState(false);
-
-  const stopCamera = useCallback(() => {
-    if (scanTimerRef.current) {
-      clearInterval(scanTimerRef.current);
-      scanTimerRef.current = null;
-    }
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((track) => track.stop());
-      streamRef.current = null;
-    }
-    if (videoRef.current) {
-      videoRef.current.srcObject = null;
-    }
-    setCameraActive(false);
-  }, []);
-
-  const lookupCode = useCallback(
-    (rawCode) => {
-      const code = String(rawCode || '').trim();
-      if (!code) {
-        addToast('請輸入或掃描有效的箱號', 'warning');
-        return;
-      }
-      const now = Date.now();
-      if (lastCodeRef.current.code === code && now - lastCodeRef.current.time < 2500) {
-        return;
-      }
-      lastCodeRef.current = { code, time: now };
-      setSearching(true);
-
-      setTimeout(() => {
-        const matched = boxes.find(
-          (b) =>
-            b.boxCode?.toLowerCase() === code.toLowerCase() ||
-            b.id === code ||
-            code.includes(b.boxCode)
-        );
-        setSearching(false);
-        if (matched) {
-          stopCamera();
-          onFoundBox(matched);
-          onClose();
-          addToast(`已找到箱子：${matched.boxCode}（${matched.name}）`, 'success');
-        } else {
-          addToast(`找不到箱號「${code}」，請重新掃描或確認箱號`, 'error');
-        }
-      }, 280);
-    },
-    [boxes, onFoundBox, onClose, stopCamera, addToast]
-  );
-
-  useEffect(() => {
-    if (!isOpen) {
-      stopCamera();
-      return;
-    }
-
-    let cancelled = false;
-    const startCamera = async () => {
-      setCameraError('');
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        setCameraError('此瀏覽器或裝置不支援相機存取，請使用下方手動輸入箱號功能。');
-        return;
-      }
-      try {
-        stopCamera();
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: facingMode } },
-          audio: false,
-        });
-        if (cancelled) {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
-        }
-        streamRef.current = stream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play().catch(() => {});
-        }
-        setCameraActive(true);
-
-        // 若瀏覽器支援原生 BarcodeDetector，啟動自動掃描偵測
-        if ('BarcodeDetector' in window) {
-          const detector = new window.BarcodeDetector({
-            formats: ['qr_code', 'code_128', 'code_39', 'ean_13'],
-          });
-          scanTimerRef.current = setInterval(async () => {
-            if (!videoRef.current || videoRef.current.readyState < 2) return;
-            try {
-              const codes = await detector.detect(videoRef.current);
-              if (codes && codes.length > 0 && codes[0].rawValue) {
-                lookupCode(codes[0].rawValue);
-              }
-            } catch {
-              // 忽略單幀偵測錯誤
-            }
-          }, 500);
-        }
-      } catch {
-        setCameraError('無法開啟相機權限，請於瀏覽器設定允許相機，或改用手動輸入箱號。');
-      }
-    };
-
-    startCamera();
-    return () => {
-      cancelled = true;
-      stopCamera();
-    };
-  }, [isOpen, facingMode, stopCamera, lookupCode]);
-
-  const handleManualSubmit = (e) => {
-    e.preventDefault();
-    lookupCode(manualCode);
-  };
-
+function SkeletonCards({ count = 4 }) {
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={() => {
-        stopCamera();
-        onClose();
-      }}
-      title="掃描箱號／QR Code"
-      subtitle="將箱子上的 QR Code 或條碼對準掃描框，或手動輸入箱號快速查詢"
-      maxWidth="max-w-lg"
-    >
-      <div className="space-y-4">
-        <div className="relative rounded-2xl overflow-hidden bg-slate-900 aspect-[4/3] flex items-center justify-center border border-slate-700">
-          {cameraError ? (
-            <div className="p-6 text-center text-slate-300 space-y-2">
-              <Camera className="w-10 h-10 mx-auto text-amber-400" />
-              <p className="text-sm">{cameraError}</p>
-            </div>
-          ) : (
-            <>
-              <video
-                ref={videoRef}
-                playsInline
-                muted
-                className="w-full h-full object-cover"
-              />
-              {cameraActive && (
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                  <div className="w-48 h-48 border-2 border-indigo-400 rounded-2xl relative shadow-[0_0_0_9999px_rgba(15,23,42,0.45)]">
-                    <div className="bf-scan-line" />
-                  </div>
-                </div>
-              )}
-              {searching && (
-                <div className="absolute inset-0 bg-slate-950/70 flex flex-col items-center justify-center text-white gap-2">
-                  <RefreshCw className="w-7 h-7 animate-spin text-indigo-400" />
-                  <span className="text-sm font-medium">查詢箱子資料中...</span>
-                </div>
-              )}
-            </>
-          )}
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {Array.from({ length: count }).map((_, idx) => (
+        <div key={idx} className="bf-glass rounded-2xl p-5 animate-pulse space-y-3">
+          <div className="h-4 w-24 rounded bg-slate-300/60 dark:bg-slate-700/60" />
+          <div className="h-8 w-16 rounded bg-slate-300/60 dark:bg-slate-700/60" />
+          <div className="h-3 w-32 rounded bg-slate-300/40 dark:bg-slate-700/40" />
         </div>
-
-        <div className="flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => setFacingMode((m) => (m === 'environment' ? 'user' : 'environment'))}
-            className="bf-btn-secondary px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"
-          >
-            <RefreshCw className="w-4 h-4" />
-            切換前後鏡頭
-          </button>
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            {'BarcodeDetector' in window ? '已啟用自動條碼辨識' : '請手動輸入箱號查詢'}
-          </span>
-        </div>
-
-        <form onSubmit={handleManualSubmit} className="pt-3 border-t border-slate-200 dark:border-slate-700 space-y-2">
-          <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-            手動輸入箱號查詢
-          </label>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={manualCode}
-              onChange={(e) => setManualCode(e.target.value)}
-              placeholder="例如：BF-001"
-              className="bf-input flex-1 px-3.5 py-2.5 rounded-xl text-sm"
-            />
-            <button
-              type="submit"
-              disabled={searching}
-              className="bf-btn-primary px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap"
-            >
-              查詢箱子
-            </button>
-          </div>
-        </form>
-      </div>
-    </Modal>
+      ))}
+    </div>
   );
 }
 
-/* ============================================================================
- * 6. 列印與 PDF 匯出預覽 Modal（A4 裝箱清單 & 箱號標籤）
- * ========================================================================== */
-function PrintPreviewModal({ payload, onClose, items, systemName }) {
-  if (!payload) return null;
+// ============================================================================
+// 4. 登入畫面
+// ============================================================================
 
-  const handlePrint = () => {
-    window.print();
-  };
-
-  return (
-    <Modal
-      isOpen={Boolean(payload)}
-      onClose={onClose}
-      title={payload.title || '列印與 PDF 預覽'}
-      subtitle="點擊「列印／存成 PDF」即可使用 A4 格式輸出"
-      maxWidth="max-w-4xl"
-    >
-      <div className="space-y-4">
-        <div className="flex justify-end gap-2 no-print">
-          <button
-            onClick={onClose}
-            className="bf-btn-secondary px-4 py-2 rounded-xl text-sm font-semibold"
-          >
-            關閉
-          </button>
-          <button
-            onClick={handlePrint}
-            className="bf-btn-primary px-5 py-2 rounded-xl text-sm font-semibold inline-flex items-center gap-2"
-          >
-            <Printer className="w-4 h-4" />
-            列印／存成 PDF
-          </button>
-        </div>
-
-        <div id="bf-print-area" className="bg-white text-slate-900 rounded-xl p-6 border border-slate-200 space-y-6">
-          {payload.mode === 'labels' ? (
-            <div>
-              <div className="flex justify-between items-center border-b pb-3 mb-5">
-                <h1 className="text-xl font-extrabold">{systemName} － 箱號標籤列印（A4）</h1>
-                <span className="text-xs text-slate-500">列印時間：{formatDateTime(Date.now())}</span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {payload.boxes.map((box) => {
-                  const boxItems = items.filter((i) => i.boxId === box.id);
-                  return (
-                    <div
-                      key={box.id}
-                      className="border-2 border-slate-800 rounded-xl p-4 flex items-center gap-4 break-inside-avoid"
-                    >
-                      <div className="shrink-0">
-                        <QRCodeSVG value={box.boxCode} size={96} />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className="w-3.5 h-3.5 rounded-full shrink-0"
-                            style={{ backgroundColor: box.color || '#6366f1' }}
-                          />
-                          <span className="text-2xl font-black tracking-wider">{box.boxCode}</span>
-                        </div>
-                        <p className="font-bold text-base truncate mt-0.5">{box.name}</p>
-                        <p className="text-xs text-slate-600 mt-1">
-                          目的地：<strong>{box.destination || '未指定'}</strong> ｜ 物品：{boxItems.length} 項
-                        </p>
-                        {box.precautions && (
-                          <p className="text-xs text-rose-600 font-semibold mt-1">
-                            注意：{box.precautions}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-8">
-              {payload.boxes.map((box, idx) => {
-                const boxItems = items.filter((i) => i.boxId === box.id);
-                return (
-                  <div
-                    key={box.id}
-                    className={idx > 0 ? 'pt-6 border-t-2 border-dashed border-slate-300 break-before-page' : ''}
-                  >
-                    <div className="flex items-start justify-between gap-4 border-b-2 border-slate-900 pb-4 mb-4">
-                      <div>
-                        <p className="text-xs uppercase tracking-widest text-slate-500 font-bold">
-                          {systemName} 裝箱內容清單
-                        </p>
-                        <h2 className="text-2xl font-black mt-1">
-                          {box.boxCode} － {box.name}
-                        </h2>
-                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600 mt-2">
-                          <span>類型：{box.type}</span>
-                          <span>狀態：{box.status}</span>
-                          <span>目的地：{box.destination || '未設定'}</span>
-                          <span>存放位置：{box.location || '未設定'}</span>
-                        </div>
-                        {box.precautions && (
-                          <p className="mt-2 text-xs font-bold text-rose-600 bg-rose-50 px-2.5 py-1 rounded inline-block">
-                            注意事項：{box.precautions}
-                          </p>
-                        )}
-                      </div>
-                      <div className="text-center shrink-0">
-                        <QRCodeSVG value={box.boxCode} size={86} />
-                        <p className="text-[10px] font-mono mt-1">{box.boxCode}</p>
-                      </div>
-                    </div>
-
-                    {boxItems.length === 0 ? (
-                      <p className="text-sm text-slate-500 py-4">此箱目前尚未裝入任何物品。</p>
-                    ) : (
-                      <table className="w-full text-sm border-collapse">
-                        <thead>
-                          <tr className="bg-slate-100 border-b border-slate-300 text-left">
-                            <th className="py-2 px-3">#</th>
-                            <th className="py-2 px-3">物品名稱</th>
-                            <th className="py-2 px-3">分類</th>
-                            <th className="py-2 px-3">數量</th>
-                            <th className="py-2 px-3">標記</th>
-                            <th className="py-2 px-3">備註</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {boxItems.map((it, i) => (
-                            <tr key={it.id} className="border-b border-slate-200">
-                              <td className="py-2 px-3 text-slate-500">{i + 1}</td>
-                              <td className="py-2 px-3 font-semibold">{it.name}</td>
-                              <td className="py-2 px-3">{it.category}</td>
-                              <td className="py-2 px-3">
-                                {it.quantity} {it.unit || '件'}
-                              </td>
-                              <td className="py-2 px-3 text-xs">
-                                {it.isFragile ? '⚠️易碎 ' : ''}
-                                {it.isValuable ? '💎貴重 ' : ''}
-                                {it.importance !== '一般' ? `[${it.importance}]` : ''}
-                              </td>
-                              <td className="py-2 px-3 text-xs text-slate-600">{it.notes || '-'}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    )}
-                    <div className="flex justify-between text-xs text-slate-500 mt-4 pt-2 border-t border-slate-200">
-                      <span>物品種類：{boxItems.length} 項</span>
-                      <span>總件數：{boxItems.reduce((s, x) => s + (Number(x.quantity) || 1), 0)} 件</span>
-                      <span>輸出日期：{formatDateTime(Date.now())}</span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
-/* ============================================================================
- * 7. 登入畫面元件
- * ========================================================================== */
-function LoginView({ systemName, logoUrl, onLogin, darkMode, toggleDarkMode }) {
+function LoginScreen({ systemName, logoUrl, onLogin, darkMode, onToggleDark }) {
   const [password, setPassword] = useState('');
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -877,423 +540,276 @@ function LoginView({ systemName, logoUrl, onLogin, darkMode, toggleDarkMode }) {
     try {
       const ok = await onLogin(trimmed);
       if (!ok) {
-        setError('密碼錯誤，請重新輸入（預設密碼為 1234）');
+        setError('密碼錯誤，預設密碼為 1234');
       }
+    } catch {
+      setError('驗證過程發生錯誤，請稍後再試');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
-      <div className="absolute top-4 right-4 z-10">
-        <button
-          onClick={toggleDarkMode}
-          className="bf-glass p-2.5 rounded-xl hover:scale-105 transition"
-          aria-label="切換深淺色模式"
-        >
-          {darkMode ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5 text-indigo-600" />}
-        </button>
-      </div>
+    <div className="min-h-screen flex items-center justify-center p-4 bf-app-bg relative">
+      <button
+        type="button"
+        onClick={onToggleDark}
+        className="fixed top-4 right-4 p-3 rounded-xl bf-glass hover:scale-105 transition"
+        aria-label="切換深淺色模式"
+      >
+        {darkMode ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5 text-slate-700" />}
+      </button>
 
-      <div className="w-full max-w-md bf-glass rounded-3xl p-8 shadow-2xl border border-white/20 dark:border-slate-700/60 bf-scale-in">
-        <div className="flex flex-col items-center text-center mb-7">
+      <div className="w-full max-w-md bf-glass rounded-3xl p-7 sm:p-9 shadow-2xl space-y-6 bf-scale-in">
+        <div className="text-center space-y-3">
           {logoUrl ? (
-            <img src={logoUrl} alt={systemName} className="w-16 h-16 rounded-2xl object-cover shadow-lg mb-3" />
+            <img
+              src={logoUrl}
+              alt={systemName}
+              className="w-16 h-16 rounded-2xl mx-auto object-cover shadow-md border border-white/40"
+            />
           ) : (
-            <div className="w-16 h-16 rounded-2xl bf-gradient-bg text-white flex items-center justify-center shadow-lg mb-3">
-              <Box className="w-9 h-9" />
+            <div className="w-16 h-16 rounded-2xl mx-auto bf-btn-primary flex items-center justify-center shadow-lg">
+              <Box className="w-8 h-8 text-white" />
             </div>
           )}
-          <h1 className="text-2xl font-extrabold tracking-tight">{systemName}</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            物品打包與裝箱管理系統
-          </p>
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-tight">{systemName}</h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+              物品打包與裝箱管理系統
+            </p>
+          </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold mb-1.5 text-slate-600 dark:text-slate-300">
-              系統存取密碼
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              管理密碼
             </label>
             <div className="relative">
-              <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="password"
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
-                  setError('');
+                  if (error) setError('');
                 }}
                 placeholder="請輸入密碼（預設 1234）"
                 className="bf-input w-full pl-10 pr-4 py-3 rounded-xl text-sm"
                 autoFocus
               />
             </div>
-            {error && <p className="text-xs text-rose-500 mt-1.5 font-medium">{error}</p>}
+            {error && (
+              <p className="text-xs text-rose-500 font-medium flex items-center gap-1 pt-1">
+                <AlertCircle className="w-3.5 h-3.5" />
+                {error}
+              </p>
+            )}
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="bf-btn-primary w-full py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2"
+            className="bf-btn-primary w-full py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-60"
           >
-            {loading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Shield className="w-4 h-4" />}
-            {loading ? '驗證中...' : '登入系統'}
+            {loading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
+            {loading ? '驗證中...' : '安全登入系統'}
           </button>
         </form>
 
-        <div className="mt-6 pt-4 border-t border-slate-200/70 dark:border-slate-700/70 text-center">
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            預設密碼為 <code className="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 font-bold">1234</code>，登入後可至系統設定修改。
-          </p>
+        <div className="text-center text-xs text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-200/60 dark:border-slate-700/60">
+          採用 SHA-256 雜湊驗證，登入後可於系統設定修改密碼
         </div>
       </div>
     </div>
   );
 }
 
-/* ============================================================================
- * 8. 首頁 Dashboard 元件
- * ========================================================================== */
-function DashboardView({
-  items,
-  boxes,
-  categories,
-  activityLogs,
-  darkMode,
-  onNavigate,
-  onOpenNewItem,
-  onOpenNewBox,
-  onOpenScanner,
-}) {
-  const stats = useMemo(() => {
-    const totalItems = items.length;
-    const totalBoxes = boxes.length;
-    const todayStr = formatDate(Date.now());
-    const todayNewItems = items.filter((i) => formatDate(i.createdAt) === todayStr).length;
-    const packedStatuses = ['已裝箱', '已封箱', '搬運中', '已抵達', '已拆箱', '已完成'];
-    const packedItems = items.filter((i) => packedStatuses.includes(i.status) || Boolean(i.boxId)).length;
-    const unpackedItems = totalItems - packedItems;
-    const sealedBoxes = boxes.filter((b) =>
-      ['已封箱', '待搬運', '搬運中', '已送達', '已拆箱', '已完成'].includes(b.status)
-    ).length;
-    const readyToMoveBoxes = boxes.filter((b) => b.status === '待搬運').length;
-    const completionRate = totalItems > 0 ? Math.round((packedItems / totalItems) * 100) : 0;
+// ============================================================================
+// 5. 掃描箱號 Modal（支援相機預覽、前後鏡頭切換、BarcodeDetector 與手動輸入）
+// ============================================================================
 
-    return {
-      totalItems,
-      totalBoxes,
-      todayNewItems,
-      packedItems,
-      unpackedItems,
-      sealedBoxes,
-      readyToMoveBoxes,
-      completionRate,
-    };
-  }, [items, boxes]);
+function ScannerModal({ open, onClose, boxes, onSelectBox, addToast }) {
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+  const lastCodeRef = useRef({ code: '', at: 0 });
+  const [facingMode, setFacingMode] = useState('environment');
+  const [cameraError, setCameraError] = useState('');
+  const [manualCode, setManualCode] = useState('');
+  const [searching, setSearching] = useState(false);
 
-  // 打包進度趨勢（近 7 天）
-  const trendData = useMemo(() => {
-    const days = [];
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      const dateStr = formatDate(d.getTime());
-      const added = items.filter((it) => formatDate(it.createdAt) === dateStr).length;
-      const packed = items.filter(
-        (it) =>
-          formatDate(it.updatedAt || it.createdAt) === dateStr &&
-          ['已裝箱', '已封箱', '搬運中', '已抵達', '已拆箱', '已完成'].includes(it.status)
-      ).length;
-      days.push({ date: dateStr.slice(5), 新增物品: added, 完成裝箱: packed });
+  const stopCamera = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
     }
-    return days;
-  }, [items]);
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+  }, []);
 
-  // 箱子狀態分布
-  const boxStatusData = useMemo(() => {
-    const counts = {};
-    boxes.forEach((b) => {
-      counts[b.status] = (counts[b.status] || 0) + 1;
-    });
-    return Object.entries(counts).map(([name, value]) => ({
-      name,
-      value,
-      color: STATUS_COLORS[name] || '#6366f1',
-    }));
-  }, [boxes]);
+  const lookupBox = useCallback(
+    (rawCode) => {
+      const code = String(rawCode || '').trim();
+      if (!code) return;
+      const now = Date.now();
+      if (lastCodeRef.current.code === code && now - lastCodeRef.current.at < 2000) {
+        return;
+      }
+      lastCodeRef.current = { code, at: now };
+      setSearching(true);
+      const found = boxes.find(
+        (b) => b.code.toLowerCase() === code.toLowerCase() || b.id === code
+      );
+      setTimeout(() => {
+        setSearching(false);
+        if (found) {
+          stopCamera();
+          onSelectBox(found);
+          onClose();
+          addToast(`已找到箱子：${found.code} ${found.name}`, 'success');
+        } else {
+          addToast(`找不到箱號「${code}」，請重新掃描或確認箱號`, 'warning');
+        }
+      }, 250);
+    },
+    [boxes, onSelectBox, onClose, addToast, stopCamera]
+  );
 
-  // 物品分類分布
-  const categoryData = useMemo(() => {
-    const counts = {};
-    items.forEach((it) => {
-      const key = it.category || '其他';
-      counts[key] = (counts[key] || 0) + 1;
-    });
-    return Object.entries(counts)
-      .map(([name, count]) => ({
-        name,
-        數量: count,
-        color: categories.find((c) => c.name === name)?.color || '#6366f1',
-      }))
-      .sort((a, b) => b.數量 - a.數量)
-      .slice(0, 8);
-  }, [items, categories]);
+  useEffect(() => {
+    if (!open) {
+      stopCamera();
+      return undefined;
+    }
 
-  const row1Cards = [
-    { label: '總物品數量', value: stats.totalItems, icon: Package, gradient: 'from-indigo-500 to-blue-500', onClick: () => onNavigate('items') },
-    { label: '總箱子數量', value: stats.totalBoxes, icon: Box, gradient: 'from-violet-500 to-purple-500', onClick: () => onNavigate('boxes') },
-    { label: '今日新增物品', value: stats.todayNewItems, icon: Plus, gradient: 'from-cyan-500 to-teal-500', onClick: () => onNavigate('items') },
-    { label: '已完成裝箱數', value: stats.packedItems, icon: CheckCircle2, gradient: 'from-emerald-500 to-green-500', onClick: () => onNavigate('progress') },
-  ];
+    let cancelled = false;
+    let scanTimer = null;
 
-  const row2Cards = [
-    { label: '尚未打包物品', value: stats.unpackedItems, icon: Clock, gradient: 'from-amber-500 to-orange-500', onClick: () => onNavigate('progress') },
-    { label: '已封箱數量', value: stats.sealedBoxes, icon: Archive, gradient: 'from-fuchsia-500 to-pink-500', onClick: () => onNavigate('boxes') },
-    { label: '待搬運箱子', value: stats.readyToMoveBoxes, icon: Truck, gradient: 'from-rose-500 to-red-500', onClick: () => onNavigate('boxes') },
-    { label: '整體打包完成率', value: stats.completionRate, suffix: '%', icon: TrendingUp, gradient: 'from-sky-500 to-indigo-500', onClick: () => onNavigate('reports') },
-  ];
+    const startCamera = async () => {
+      setCameraError('');
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setCameraError('此瀏覽器或裝置不支援相機存取，請使用下方手動輸入箱號。');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode },
+          audio: false,
+        });
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play().catch(() => {});
+        }
 
-  const axisColor = darkMode ? '#94a3b8' : '#64748b';
-  const gridColor = darkMode ? '#334155' : '#e2e8f0';
+        if (typeof window !== 'undefined' && 'BarcodeDetector' in window) {
+          try {
+            const detector = new window.BarcodeDetector({
+              formats: ['qr_code', 'code_128', 'code_39', 'ean_13'],
+            });
+            scanTimer = setInterval(async () => {
+              if (!videoRef.current || videoRef.current.readyState < 2) return;
+              try {
+                const results = await detector.detect(videoRef.current);
+                if (results && results.length > 0 && results[0].rawValue) {
+                  lookupBox(results[0].rawValue);
+                }
+              } catch {
+                // 忽略單幀偵測失敗
+              }
+            }, 600);
+          } catch {
+            // 裝置不支援指定格式時退回手動輸入
+          }
+        }
+      } catch {
+        setCameraError('無法取得相機權限，請於瀏覽器允許相機存取或改用手動輸入箱號。');
+      }
+    };
+
+    startCamera();
+    return () => {
+      cancelled = true;
+      if (scanTimer) clearInterval(scanTimer);
+      stopCamera();
+    };
+  }, [open, facingMode, stopCamera, lookupBox]);
+
+  const handleManualSubmit = (e) => {
+    e.preventDefault();
+    lookupBox(manualCode);
+  };
 
   return (
-    <div className="space-y-6">
-      {/* 快速操作歡迎列 */}
-      <div className="bf-glass rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-extrabold tracking-tight">打包進度總覽</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            所有統計數據均由雲端資料庫即時同步計算，讓搬家與收納井然有序。
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button onClick={onOpenNewItem} className="bf-btn-primary px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5">
-            <Plus className="w-4 h-4" /> 新增物品
-          </button>
-          <button onClick={onOpenNewBox} className="bf-btn-secondary px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5">
-            <Box className="w-4 h-4" /> 新增箱子
-          </button>
-          <button onClick={onOpenScanner} className="bf-btn-secondary px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5">
-            <QrCode className="w-4 h-4" /> 掃描箱號
-          </button>
-        </div>
-      </div>
-
-      {/* 第一排統計卡片 */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {row1Cards.map((c) => {
-          const Icon = c.icon;
-          return (
-            <button
-              key={c.label}
-              onClick={c.onClick}
-              className="bf-glass bf-card-hover rounded-2xl p-5 text-left flex items-center justify-between gap-4"
-            >
-              <div>
-                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{c.label}</p>
-                <p className="text-3xl font-black mt-1.5 tracking-tight">
-                  <AnimatedNumber value={c.value} suffix={c.suffix || ''} />
-                </p>
-              </div>
-              <div className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${c.gradient} text-white flex items-center justify-center shadow-lg shrink-0`}>
-                <Icon className="w-6 h-6" />
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* 第二排統計卡片 */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {row2Cards.map((c) => {
-          const Icon = c.icon;
-          return (
-            <button
-              key={c.label}
-              onClick={c.onClick}
-              className="bf-glass bf-card-hover rounded-2xl p-5 text-left flex items-center justify-between gap-4"
-            >
-              <div>
-                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{c.label}</p>
-                <p className="text-3xl font-black mt-1.5 tracking-tight">
-                  <AnimatedNumber value={c.value} suffix={c.suffix || ''} />
-                </p>
-              </div>
-              <div className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${c.gradient} text-white flex items-center justify-center shadow-lg shrink-0`}>
-                <Icon className="w-6 h-6" />
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* 圖表區 */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* 打包進度趨勢圖 */}
-        <div className="bf-glass rounded-2xl p-5">
-          <h3 className="text-base font-bold mb-4 flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-indigo-500" />
-            近 7 日打包進度趨勢
-          </h3>
-          {items.length === 0 ? (
-            <p className="text-sm text-slate-500 text-center py-12">尚無物品資料，新增物品後將顯示趨勢圖</p>
-          ) : (
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={trendData}>
-                  <defs>
-                    <linearGradient id="colorAdded" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#6366f1" stopOpacity={0.35} />
-                      <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
-                    </linearGradient>
-                    <linearGradient id="colorPacked" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#10b981" stopOpacity={0.35} />
-                      <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
-                  <XAxis dataKey="date" stroke={axisColor} fontSize={12} />
-                  <YAxis stroke={axisColor} fontSize={12} allowDecimals={false} />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: darkMode ? '#1e293b' : '#ffffff',
-                      borderColor: gridColor,
-                      borderRadius: '12px',
-                    }}
-                  />
-                  <Legend />
-                  <Area type="monotone" dataKey="新增物品" stroke="#6366f1" fill="url(#colorAdded)" strokeWidth={2.5} />
-                  <Area type="monotone" dataKey="完成裝箱" stroke="#10b981" fill="url(#colorPacked)" strokeWidth={2.5} />
-                </AreaChart>
-              </ResponsiveContainer>
+    <Modal open={open} onClose={onClose} title="掃描箱號 / QR Code" subtitle="對準箱子標籤或手動輸入箱號快速查詢">
+      <div className="space-y-4">
+        <div className="relative rounded-2xl overflow-hidden bg-slate-900 aspect-video flex items-center justify-center">
+          {cameraError ? (
+            <div className="p-6 text-center text-slate-300 space-y-2">
+              <Camera className="w-10 h-10 mx-auto text-amber-400 opacity-80" />
+              <p className="text-sm">{cameraError}</p>
             </div>
-          )}
-        </div>
-
-        {/* 箱子狀態圓餅圖 */}
-        <div className="bf-glass rounded-2xl p-5">
-          <h3 className="text-base font-bold mb-4 flex items-center gap-2">
-            <Box className="w-4 h-4 text-violet-500" />
-            箱子狀態分布
-          </h3>
-          {boxStatusData.length === 0 ? (
-            <p className="text-sm text-slate-500 text-center py-12">尚未建立箱子，建立箱子後將顯示分布圖</p>
           ) : (
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={boxStatusData}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={52}
-                    outerRadius={88}
-                    paddingAngle={3}
-                  >
-                    {boxStatusData.map((entry, idx) => (
-                      <Cell key={idx} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: darkMode ? '#1e293b' : '#ffffff',
-                      borderColor: gridColor,
-                      borderRadius: '12px',
-                    }}
-                  />
-                  <Legend />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* 分類長條圖 & 最近操作紀錄 */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bf-glass rounded-2xl p-5">
-          <h3 className="text-base font-bold mb-4 flex items-center gap-2">
-            <Tags className="w-4 h-4 text-cyan-500" />
-            物品分類統計
-          </h3>
-          {categoryData.length === 0 ? (
-            <p className="text-sm text-slate-500 text-center py-12">尚無物品分類數據</p>
-          ) : (
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={categoryData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
-                  <XAxis dataKey="name" stroke={axisColor} fontSize={12} />
-                  <YAxis stroke={axisColor} fontSize={12} allowDecimals={false} />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: darkMode ? '#1e293b' : '#ffffff',
-                      borderColor: gridColor,
-                      borderRadius: '12px',
-                    }}
-                  />
-                  <Bar dataKey="數量" radius={[8, 8, 0, 0]}>
-                    {categoryData.map((entry, idx) => (
-                      <Cell key={idx} fill={entry.color} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </div>
-
-        <div className="bf-glass rounded-2xl p-5 flex flex-col">
-          <h3 className="text-base font-bold mb-4 flex items-center gap-2">
-            <Clock className="w-4 h-4 text-amber-500" />
-            最近操作紀錄
-          </h3>
-          {activityLogs.length === 0 ? (
-            <p className="text-sm text-slate-500 text-center py-12">尚無任何操作紀錄</p>
-          ) : (
-            <div className="space-y-2.5 overflow-y-auto max-h-64 pr-1">
-              {activityLogs.slice(0, 10).map((log) => (
-                <div
-                  key={log.id}
-                  className="flex items-start justify-between gap-3 p-3 rounded-xl bg-slate-100/70 dark:bg-slate-800/60"
-                >
-                  <div className="min-w-0">
-                    <span className="inline-block text-[11px] font-bold px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-500 mr-2">
-                      {log.action}
-                    </span>
-                    <span className="text-sm font-medium break-words">{log.detail}</span>
-                  </div>
-                  <span className="text-[11px] text-slate-500 whitespace-nowrap shrink-0">
-                    {formatDateTime(log.createdAt)}
-                  </span>
+            <>
+              <video ref={videoRef} playsInline muted className="w-full h-full object-cover" />
+              <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+                <div className="w-48 h-48 border-2 border-amber-400 rounded-2xl relative shadow-[0_0_0_9999px_rgba(0,0,0,0.45)] overflow-hidden">
+                  <div className="bf-scan-line absolute left-0 right-0 h-0.5 bg-amber-400 shadow-[0_0_12px_#fbbf24]" />
                 </div>
-              ))}
-            </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFacingMode((m) => (m === 'environment' ? 'user' : 'environment'))}
+                className="absolute top-3 right-3 px-3 py-1.5 rounded-xl bg-slate-900/75 text-white text-xs font-semibold flex items-center gap-1.5 hover:bg-slate-800 transition"
+              >
+                <SwitchCamera className="w-4 h-4" />
+                切換鏡頭
+              </button>
+            </>
           )}
         </div>
+
+        <form onSubmit={handleManualSubmit} className="flex gap-2">
+          <input
+            type="text"
+            value={manualCode}
+            onChange={(e) => setManualCode(e.target.value)}
+            placeholder="手動輸入箱號，例如：BF-001"
+            className="bf-input flex-1 px-3.5 py-2.5 rounded-xl text-sm"
+          />
+          <button
+            type="submit"
+            disabled={searching}
+            className="bf-btn-primary px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-1.5"
+          >
+            {searching ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
+            查詢
+          </button>
+        </form>
       </div>
-    </div>
+    </Modal>
   );
 }
 
-/* ============================================================================
- * 9. 物品管理頁面與表單／詳情 Modal
- * ========================================================================== */
+// ============================================================================
+// 6. 物品新增／編輯 Modal（含即時驗證、防呆、草稿自動暫存）
+// ============================================================================
+
 function ItemFormModal({
-  isOpen,
+  open,
   onClose,
   editingItem,
-  boxes,
   categories,
+  boxes,
   locations,
   items,
   draft,
   onSaveDraft,
-  onClearDraft,
   onSubmit,
 }) {
   const emptyForm = useMemo(
@@ -1310,7 +826,7 @@ function ItemFormModal({
       importance: '一般',
       isFragile: false,
       isValuable: false,
-      specialHandling: false,
+      needsSpecialCare: false,
       boxId: '',
       location: locations[0]?.name || '',
       status: '尚未整理',
@@ -1324,62 +840,82 @@ function ItemFormModal({
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!open) return;
+    setErrors({});
     if (editingItem) {
       setForm({
-        ...emptyForm,
-        ...editingItem,
+        name: editingItem.name || '',
+        photoUrl: editingItem.photoUrl || '',
+        category: editingItem.category || categories[0]?.name || '其他',
+        quantity: editingItem.quantity ?? 1,
+        unit: editingItem.unit || '件',
+        description: editingItem.description || '',
         price: editingItem.price ?? '',
         weight: editingItem.weight ?? '',
+        dimensions: editingItem.dimensions || '',
+        importance: editingItem.importance || '一般',
+        isFragile: Boolean(editingItem.isFragile),
+        isValuable: Boolean(editingItem.isValuable),
+        needsSpecialCare: Boolean(editingItem.needsSpecialCare),
+        boxId: editingItem.boxId || '',
+        location: editingItem.location || '',
+        status: editingItem.status || '尚未整理',
+        notes: editingItem.notes || '',
       });
-    } else if (draft) {
-      setForm({ ...emptyForm, ...draft });
     } else {
       setForm(emptyForm);
     }
-    setErrors({});
-  }, [isOpen, editingItem, draft, emptyForm]);
+  }, [open, editingItem, emptyForm, categories]);
 
-  const updateField = (key, val) => {
+  const updateField = (key, value) => {
     setForm((prev) => {
-      const next = { ...prev, [key]: val };
-      if (!editingItem) onSaveDraft(next);
+      const next = { ...prev, [key]: value };
+      if (!editingItem && open) {
+        onSaveDraft(next);
+      }
       return next;
     });
-    setErrors((prev) => ({ ...prev, [key]: '' }));
+    if (errors[key]) {
+      setErrors((prev) => ({ ...prev, [key]: '' }));
+    }
   };
 
   const validate = () => {
-    const e = {};
+    const nextErr = {};
     const trimmedName = form.name.trim();
-    if (!trimmedName) e.name = '物品名稱為必填欄位';
-    // 防止重複建立相同物品（同名稱同箱子）
-    const duplicate = items.find(
-      (i) =>
-        i.id !== editingItem?.id &&
-        i.name.trim().toLowerCase() === trimmedName.toLowerCase() &&
-        (i.boxId || '') === (form.boxId || '')
-    );
-    if (duplicate) e.name = '已存在相同名稱且位於同箱子的物品紀錄';
-    if (!form.category) e.category = '請選擇物品分類';
-    if (Number(form.quantity) <= 0 || Number.isNaN(Number(form.quantity))) {
-      e.quantity = '數量必須大於 0';
+    if (!trimmedName) nextErr.name = '請輸入物品名稱';
+    if (!form.category) nextErr.category = '請選擇物品分類';
+    const qty = Number(form.quantity);
+    if (!Number.isFinite(qty) || qty <= 0) nextErr.quantity = '數量必須大於 0';
+    if (form.price !== '' && (Number.isNaN(Number(form.price)) || Number(form.price) < 0)) {
+      nextErr.price = '價格不得為負數';
     }
-    if (form.price !== '' && Number(form.price) < 0) e.price = '價格不得為負數';
-    if (form.weight !== '' && Number(form.weight) < 0) e.weight = '重量不得為負數';
-    setErrors(e);
-    return Object.keys(e).length === 0;
+    if (form.weight !== '' && (Number.isNaN(Number(form.weight)) || Number(form.weight) < 0)) {
+      nextErr.weight = '重量不得為負數';
+    }
+    const duplicate = items.find(
+      (it) =>
+        it.id !== editingItem?.id &&
+        it.name.trim().toLowerCase() === trimmedName.toLowerCase() &&
+        (it.boxId || '') === (form.boxId || '')
+    );
+    if (duplicate) {
+      nextErr.name = '相同箱子或未裝箱清單中已有同名物品，請區分名稱或調整原數量';
+    }
+    setErrors(nextErr);
+    return Object.keys(nextErr).length === 0;
   };
 
-  const handleSubmit = async (ev) => {
-    ev.preventDefault();
-    if (saving || !validate()) return;
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (saving) return;
+    if (!validate()) return;
     setSaving(true);
     try {
       const payload = {
         name: form.name.trim(),
         photoUrl: form.photoUrl.trim(),
-        category: form.category,
+        category: form.category.trim(),
         quantity: Number(form.quantity),
         unit: form.unit.trim() || '件',
         description: form.description.trim(),
@@ -1389,15 +925,17 @@ function ItemFormModal({
         importance: form.importance,
         isFragile: Boolean(form.isFragile),
         isValuable: Boolean(form.isValuable),
-        specialHandling: Boolean(form.specialHandling),
+        needsSpecialCare: Boolean(form.needsSpecialCare),
         boxId: form.boxId || '',
-        location: form.location || '',
+        location: form.location.trim(),
         status: form.boxId && form.status === '尚未整理' ? '已裝箱' : form.status,
         notes: form.notes.trim(),
       };
-      await onSubmit(payload, editingItem);
-      if (!editingItem) onClearDraft();
-      onClose();
+      const ok = await onSubmit(payload, editingItem);
+      if (ok) {
+        if (!editingItem) onSaveDraft(null);
+        onClose();
+      }
     } finally {
       setSaving(false);
     }
@@ -1405,46 +943,52 @@ function ItemFormModal({
 
   return (
     <Modal
-      isOpen={isOpen}
+      open={open}
       onClose={onClose}
-      title={editingItem ? '編輯物品資料' : '新增物品'}
-      subtitle={editingItem ? '修改物品資訊將即時同步至所屬箱子' : '系統會自動暫存未送出的表單草稿'}
-      maxWidth="max-w-2xl"
+      title={editingItem ? '編輯物品' : '新增物品'}
+      subtitle="必填欄位以 * 標記，系統將自動儲存未送出草稿"
+      size="lg"
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {!editingItem && draft && (
-          <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs">
-            <span className="text-amber-600 dark:text-amber-400 font-medium">已自動恢復上次未送出的草稿</span>
+      {!editingItem && draft && draft.name && form.name !== draft.name && (
+        <div className="mb-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-2 text-xs">
+          <span>偵測到上次未送出的草稿「{draft.name}」</span>
+          <div className="flex gap-2">
             <button
               type="button"
-              onClick={() => {
-                onClearDraft();
-                setForm(emptyForm);
-              }}
-              className="underline font-bold text-amber-600 dark:text-amber-400"
+              onClick={() => setForm({ ...emptyForm, ...draft })}
+              className="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-semibold"
             >
-              清除草稿
+              恢復草稿
+            </button>
+            <button
+              type="button"
+              onClick={() => onSaveDraft(null)}
+              className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600"
+            >
+              捨棄
             </button>
           </div>
-        )}
+        </div>
+      )}
 
+      <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="sm:col-span-2">
-            <label className="bf-label">
+          <div className="space-y-1">
+            <label className="text-xs font-semibold">
               物品名稱 <span className="text-rose-500">*</span>
             </label>
             <input
               type="text"
               value={form.name}
               onChange={(e) => updateField('name', e.target.value)}
-              placeholder="例如：冬季羽絨外套、陶瓷馬克杯"
+              placeholder="例如：冬季羽絨外套"
               className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
             />
-            {errors.name && <p className="text-xs text-rose-500 mt-1">{errors.name}</p>}
+            {errors.name && <p className="text-xs text-rose-500">{errors.name}</p>}
           </div>
 
-          <div>
-            <label className="bf-label">
+          <div className="space-y-1">
+            <label className="text-xs font-semibold">
               物品分類 <span className="text-rose-500">*</span>
             </label>
             <select
@@ -1458,11 +1002,12 @@ function ItemFormModal({
                 </option>
               ))}
             </select>
+            {errors.category && <p className="text-xs text-rose-500">{errors.category}</p>}
           </div>
 
           <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="bf-label">
+            <div className="space-y-1">
+              <label className="text-xs font-semibold">
                 數量 <span className="text-rose-500">*</span>
               </label>
               <input
@@ -1472,10 +1017,10 @@ function ItemFormModal({
                 onChange={(e) => updateField('quantity', e.target.value)}
                 className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
               />
-              {errors.quantity && <p className="text-xs text-rose-500 mt-1">{errors.quantity}</p>}
+              {errors.quantity && <p className="text-xs text-rose-500">{errors.quantity}</p>}
             </div>
-            <div>
-              <label className="bf-label">單位</label>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold">單位</label>
               <select
                 value={form.unit}
                 onChange={(e) => updateField('unit', e.target.value)}
@@ -1490,8 +1035,8 @@ function ItemFormModal({
             </div>
           </div>
 
-          <div>
-            <label className="bf-label">所屬箱子</label>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold">所屬箱子</label>
             <select
               value={form.boxId}
               onChange={(e) => updateField('boxId', e.target.value)}
@@ -1500,20 +1045,20 @@ function ItemFormModal({
               <option value="">（尚未裝箱）</option>
               {boxes.map((b) => (
                 <option key={b.id} value={b.id}>
-                  {b.boxCode} － {b.name}
+                  [{b.code}] {b.name}（{b.status}）
                 </option>
               ))}
             </select>
           </div>
 
-          <div>
-            <label className="bf-label">存放位置</label>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold">存放位置</label>
             <select
               value={form.location}
               onChange={(e) => updateField('location', e.target.value)}
               className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
             >
-              <option value="">（未指定）</option>
+              <option value="">未指定</option>
               {locations.map((l) => (
                 <option key={l.id || l.name} value={l.name}>
                   {l.name}
@@ -1522,8 +1067,8 @@ function ItemFormModal({
             </select>
           </div>
 
-          <div>
-            <label className="bf-label">打包狀態</label>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold">打包狀態</label>
             <select
               value={form.status}
               onChange={(e) => updateField('status', e.target.value)}
@@ -1537,37 +1082,21 @@ function ItemFormModal({
             </select>
           </div>
 
-          <div>
-            <label className="bf-label">重要程度</label>
-            <select
-              value={form.importance}
-              onChange={(e) => updateField('importance', e.target.value)}
-              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
-            >
-              {IMPORTANCE_LEVELS.map((lv) => (
-                <option key={lv} value={lv}>
-                  {lv}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="bf-label">估計價值（元）</label>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold">估計價值（元）</label>
             <input
               type="number"
               min="0"
-              step="any"
               value={form.price}
               onChange={(e) => updateField('price', e.target.value)}
               placeholder="選填"
               className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
             />
-            {errors.price && <p className="text-xs text-rose-500 mt-1">{errors.price}</p>}
+            {errors.price && <p className="text-xs text-rose-500">{errors.price}</p>}
           </div>
 
-          <div>
-            <label className="bf-label">重量（kg）</label>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold">重量（kg）</label>
             <input
               type="number"
               min="0"
@@ -1577,11 +1106,11 @@ function ItemFormModal({
               placeholder="選填"
               className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
             />
-            {errors.weight && <p className="text-xs text-rose-500 mt-1">{errors.weight}</p>}
+            {errors.weight && <p className="text-xs text-rose-500">{errors.weight}</p>}
           </div>
 
-          <div>
-            <label className="bf-label">尺寸規格</label>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold">尺寸</label>
             <input
               type="text"
               value={form.dimensions}
@@ -1591,8 +1120,23 @@ function ItemFormModal({
             />
           </div>
 
-          <div>
-            <label className="bf-label">物品照片 URL</label>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold">重要程度</label>
+            <select
+              value={form.importance}
+              onChange={(e) => updateField('importance', e.target.value)}
+              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
+            >
+              {IMPORTANCE_LEVELS.map((lvl) => (
+                <option key={lvl} value={lvl}>
+                  {lvl}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="sm:col-span-2 space-y-1">
+            <label className="text-xs font-semibold">物品照片 URL（選填）</label>
             <input
               type="url"
               value={form.photoUrl}
@@ -1610,7 +1154,7 @@ function ItemFormModal({
                 onChange={(e) => updateField('isFragile', e.target.checked)}
                 className="w-4 h-4 rounded accent-rose-500"
               />
-              <span>⚠️ 易碎物品</span>
+              🫧 易碎物品
             </label>
             <label className="inline-flex items-center gap-2 text-sm cursor-pointer">
               <input
@@ -1619,46 +1163,600 @@ function ItemFormModal({
                 onChange={(e) => updateField('isValuable', e.target.checked)}
                 className="w-4 h-4 rounded accent-amber-500"
               />
-              <span>💎 貴重物品</span>
+              💎 貴重物品
             </label>
             <label className="inline-flex items-center gap-2 text-sm cursor-pointer">
               <input
                 type="checkbox"
-                checked={form.specialHandling}
-                onChange={(e) => updateField('specialHandling', e.target.checked)}
+                checked={form.needsSpecialCare}
+                onChange={(e) => updateField('needsSpecialCare', e.target.checked)}
                 className="w-4 h-4 rounded accent-indigo-500"
               />
-              <span>🛡️ 需特殊處理</span>
+              ⚠️ 需特殊處理
             </label>
           </div>
 
-          <div className="sm:col-span-2">
-            <label className="bf-label">備註說明</label>
+          <div className="sm:col-span-2 space-y-1">
+            <label className="text-xs font-semibold">描述與備註</label>
             <textarea
-              rows={2}
+              rows={3}
               value={form.notes}
               onChange={(e) => updateField('notes', e.target.value)}
-              placeholder="打包注意事項、配件說明等..."
+              placeholder="填寫防撞需求、配件清單或其他備註..."
               className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
             />
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-700">
-          <button type="button" onClick={onClose} className="bf-btn-secondary px-4 py-2.5 rounded-xl text-sm font-semibold">
+        <div className="flex justify-end gap-2 pt-3 border-t border-slate-200/70 dark:border-slate-700/70">
+          <button type="button" onClick={onClose} className="bf-btn-secondary px-4 py-2.5 rounded-xl text-sm">
             取消
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="bf-btn-primary px-6 py-2.5 rounded-xl text-sm font-bold inline-flex items-center gap-2"
+            className="bf-btn-primary px-5 py-2.5 rounded-xl text-sm font-bold inline-flex items-center gap-2 disabled:opacity-60"
           >
             {saving && <RefreshCw className="w-4 h-4 animate-spin" />}
-            {editingItem ? '儲存變更' : '新增物品'}
+            {editingItem ? '儲存變更' : '確認新增'}
           </button>
         </div>
       </form>
     </Modal>
+  );
+}
+
+// ============================================================================
+// 7. 箱子新增／編輯 Modal
+// ============================================================================
+
+function BoxFormModal({ open, onClose, editingBox, boxes, locations, prefix, onSubmit }) {
+  const generateNextCode = useCallback(() => {
+    const cleanPrefix = (prefix || 'BF').trim().toUpperCase();
+    let num = boxes.length + 1;
+    const existing = new Set(boxes.map((b) => b.code.toUpperCase()));
+    let candidate = `${cleanPrefix}-${String(num).padStart(3, '0')}`;
+    while (existing.has(candidate)) {
+      num += 1;
+      candidate = `${cleanPrefix}-${String(num).padStart(3, '0')}`;
+    }
+    return candidate;
+  }, [boxes, prefix]);
+
+  const [form, setForm] = useState({
+    name: '',
+    code: '',
+    type: '紙箱',
+    color: '#b45309',
+    dimensions: '',
+    capacity: '',
+    destination: '新住所',
+    location: '原住所',
+    status: '尚未使用',
+    caution: '',
+    notes: '',
+  });
+  const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setErrors({});
+    if (editingBox) {
+      setForm({
+        name: editingBox.name || '',
+        code: editingBox.code || '',
+        type: editingBox.type || '紙箱',
+        color: editingBox.color || '#b45309',
+        dimensions: editingBox.dimensions || '',
+        capacity: editingBox.capacity ?? '',
+        destination: editingBox.destination || '',
+        location: editingBox.location || '',
+        status: editingBox.status || '尚未使用',
+        caution: editingBox.caution || '',
+        notes: editingBox.notes || '',
+      });
+    } else {
+      setForm({
+        name: '',
+        code: generateNextCode(),
+        type: '紙箱',
+        color: '#b45309',
+        dimensions: '',
+        capacity: '',
+        destination: locations.find((l) => l.name === '新住所')?.name || locations[0]?.name || '',
+        location: locations.find((l) => l.name === '原住所')?.name || locations[0]?.name || '',
+        status: '尚未使用',
+        caution: '',
+        notes: '',
+      });
+    }
+  }, [open, editingBox, generateNextCode, locations]);
+
+  const validate = () => {
+    const nextErr = {};
+    const name = form.name.trim();
+    const code = form.code.trim().toUpperCase();
+    if (!name) nextErr.name = '請輸入箱子名稱';
+    if (!code) nextErr.code = '請輸入箱號';
+    const dup = boxes.find((b) => b.id !== editingBox?.id && b.code.toUpperCase() === code);
+    if (dup) nextErr.code = `箱號「${code}」已存在，請使用唯一箱號`;
+    if (form.capacity !== '' && (Number.isNaN(Number(form.capacity)) || Number(form.capacity) < 0)) {
+      nextErr.capacity = '容量或承重不得為負數';
+    }
+    setErrors(nextErr);
+    return Object.keys(nextErr).length === 0;
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (saving || !validate()) return;
+    setSaving(true);
+    try {
+      const ok = await onSubmit(
+        {
+          name: form.name.trim(),
+          code: form.code.trim().toUpperCase(),
+          type: form.type,
+          color: form.color,
+          dimensions: form.dimensions.trim(),
+          capacity: form.capacity === '' ? null : Number(form.capacity),
+          destination: form.destination.trim(),
+          location: form.location.trim(),
+          status: form.status,
+          caution: form.caution.trim(),
+          notes: form.notes.trim(),
+        },
+        editingBox
+      );
+      if (ok) onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={editingBox ? '編輯箱子' : '新增箱子'}
+      subtitle="系統會自動產生唯一箱號，您亦可手動調整"
+      size="lg"
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="space-y-1">
+            <label className="text-xs font-semibold">
+              箱子名稱 <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              value={form.name}
+              onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+              placeholder="例如：主臥冬季衣物箱"
+              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
+            />
+            {errors.name && <p className="text-xs text-rose-500">{errors.name}</p>}
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold">
+              箱號 <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              value={form.code}
+              onChange={(e) => setForm((p) => ({ ...p, code: e.target.value }))}
+              placeholder="BF-001"
+              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono uppercase"
+            />
+            {errors.code && <p className="text-xs text-rose-500">{errors.code}</p>}
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold">箱子類型</label>
+            <select
+              value={form.type}
+              onChange={(e) => setForm((p) => ({ ...p, type: e.target.value }))}
+              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
+            >
+              {BOX_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold">標籤識別色</label>
+            <div className="flex items-center gap-2">
+              <input
+                type="color"
+                value={form.color}
+                onChange={(e) => setForm((p) => ({ ...p, color: e.target.value }))}
+                className="h-10 w-14 rounded-lg cursor-pointer border border-slate-300 dark:border-slate-600"
+              />
+              <span className="text-xs font-mono text-slate-500">{form.color}</span>
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold">存放位置</label>
+            <select
+              value={form.location}
+              onChange={(e) => setForm((p) => ({ ...p, location: e.target.value }))}
+              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
+            >
+              <option value="">未指定</option>
+              {locations.map((l) => (
+                <option key={l.id || l.name} value={l.name}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold">搬運目的地</label>
+            <select
+              value={form.destination}
+              onChange={(e) => setForm((p) => ({ ...p, destination: e.target.value }))}
+              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
+            >
+              <option value="">未指定</option>
+              {locations.map((l) => (
+                <option key={l.id || l.name} value={l.name}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold">箱子狀態</label>
+            <select
+              value={form.status}
+              onChange={(e) => setForm((p) => ({ ...p, status: e.target.value }))}
+              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
+            >
+              {BOX_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <label className="text-xs font-semibold">尺寸</label>
+              <input
+                type="text"
+                value={form.dimensions}
+                onChange={(e) => setForm((p) => ({ ...p, dimensions: e.target.value }))}
+                placeholder="50x40x35cm"
+                className="bf-input w-full px-3 py-2.5 rounded-xl text-sm"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold">承重（kg）</label>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                value={form.capacity}
+                onChange={(e) => setForm((p) => ({ ...p, capacity: e.target.value }))}
+                placeholder="20"
+                className="bf-input w-full px-3 py-2.5 rounded-xl text-sm"
+              />
+              {errors.capacity && <p className="text-xs text-rose-500">{errors.capacity}</p>}
+            </div>
+          </div>
+
+          <div className="sm:col-span-2 space-y-1">
+            <label className="text-xs font-semibold">注意事項</label>
+            <input
+              type="text"
+              value={form.caution}
+              onChange={(e) => setForm((p) => ({ ...p, caution: e.target.value }))}
+              placeholder="例如：易碎請勿重壓、此面朝上"
+              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
+            />
+          </div>
+
+          <div className="sm:col-span-2 space-y-1">
+            <label className="text-xs font-semibold">備註</label>
+            <textarea
+              rows={2}
+              value={form.notes}
+              onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))}
+              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
+            />
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-2 pt-3 border-t border-slate-200/70 dark:border-slate-700/70">
+          <button type="button" onClick={onClose} className="bf-btn-secondary px-4 py-2.5 rounded-xl text-sm">
+            取消
+          </button>
+          <button
+            type="submit"
+            disabled={saving}
+            className="bf-btn-primary px-5 py-2.5 rounded-xl text-sm font-bold inline-flex items-center gap-2 disabled:opacity-60"
+          >
+            {saving && <RefreshCw className="w-4 h-4 animate-spin" />}
+            {editingBox ? '儲存箱子' : '建立箱子'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+// ============================================================================
+// 8. 各頁面視圖元件
+// ============================================================================
+
+function DashboardView({ items, boxes, activityLogs, darkMode, onNavigate, onOpenAddItem, onOpenAddBox }) {
+  const stats = useMemo(() => {
+    const todayStr = formatDate(Date.now());
+    const totalItems = items.length;
+    const totalBoxes = boxes.length;
+    const todayItems = items.filter((i) => formatDate(i.createdAt) === todayStr).length;
+    const packedItems = items.filter((i) => Boolean(i.boxId)).length;
+    const unpackedItems = totalItems - packedItems;
+    const sealedBoxes = boxes.filter((b) =>
+      ['已封箱', '待搬運', '搬運中', '已送達', '已拆箱', '已完成'].includes(b.status)
+    ).length;
+    const readyBoxes = boxes.filter((b) => b.status === '待搬運').length;
+    const rate = totalItems > 0 ? Math.round((packedItems / totalItems) * 100) : 0;
+
+    return {
+      totalItems,
+      totalBoxes,
+      todayItems,
+      packedItems,
+      unpackedItems,
+      sealedBoxes,
+      readyBoxes,
+      rate,
+    };
+  }, [items, boxes]);
+
+  const trendData = useMemo(() => {
+    const days = [];
+    for (let i = 6; i >= 0; i -= 1) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const key = formatDate(d.getTime());
+      const label = `${d.getMonth() + 1}/${d.getDate()}`;
+      const added = items.filter((it) => formatDate(it.createdAt) === key).length;
+      const packed = items.filter((it) => it.boxId && formatDate(it.updatedAt || it.createdAt) === key).length;
+      days.push({ date: label, 新增物品: added, 已裝箱: packed });
+    }
+    return days;
+  }, [items]);
+
+  const boxStatusData = useMemo(() => {
+    const counts = {};
+    boxes.forEach((b) => {
+      counts[b.status] = (counts[b.status] || 0) + 1;
+    });
+    return Object.entries(counts).map(([name, value]) => ({ name, value }));
+  }, [boxes]);
+
+  const categoryData = useMemo(() => {
+    const counts = {};
+    items.forEach((i) => {
+      const cat = i.category || '其他';
+      counts[cat] = (counts[cat] || 0) + 1;
+    });
+    return Object.entries(counts)
+      .map(([name, 數量]) => ({ name, 數量 }))
+      .sort((a, b) => b.數量 - a.數量)
+      .slice(0, 8);
+  }, [items]);
+
+  const locationData = useMemo(() => {
+    const counts = {};
+    boxes.forEach((b) => {
+      const loc = b.location || '未指定';
+      counts[loc] = (counts[loc] || 0) + 1;
+    });
+    return Object.entries(counts).map(([name, 箱數]) => ({ name, 箱數 }));
+  }, [boxes]);
+
+  const row1Cards = [
+    { label: '總物品數量', value: stats.totalItems, icon: Package, color: 'from-amber-600 to-orange-500' },
+    { label: '總箱子數量', value: stats.totalBoxes, icon: Box, color: 'from-teal-600 to-emerald-500' },
+    { label: '今日新增物品', value: stats.todayItems, icon: Sparkles, color: 'from-indigo-600 to-blue-500' },
+    { label: '已完成裝箱', value: stats.packedItems, icon: CheckCircle2, color: 'from-emerald-600 to-green-500' },
+  ];
+
+  const row2Cards = [
+    { label: '尚未打包物品', value: stats.unpackedItems, icon: Layers, color: 'from-rose-600 to-pink-500' },
+    { label: '已封箱數量', value: stats.sealedBoxes, icon: Lock, color: 'from-violet-600 to-purple-500' },
+    { label: '待搬運箱子', value: stats.readyBoxes, icon: ClipboardCheck, color: 'from-sky-600 to-cyan-500' },
+    { label: '整體打包完成率', value: stats.rate, suffix: '%', icon: TrendingUp, color: 'from-amber-700 to-yellow-500' },
+  ];
+
+  const axisColor = darkMode ? '#94a3b8' : '#64748b';
+  const gridColor = darkMode ? 'rgba(148,163,184,0.12)' : 'rgba(15,23,42,0.08)';
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-extrabold tracking-tight">打包總覽看板</h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400">即時同步 Firestore 真實統計數據</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={onOpenAddItem}
+            className="bf-btn-primary px-4 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5"
+          >
+            <Plus className="w-4 h-4" /> 新增物品
+          </button>
+          <button
+            type="button"
+            onClick={onOpenAddBox}
+            className="bf-btn-secondary px-4 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5"
+          >
+            <Box className="w-4 h-4" /> 建立箱子
+          </button>
+        </div>
+      </div>
+
+      {/* 統計卡片兩排共八張 */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        {[...row1Cards, ...row2Cards].map((card) => {
+          const Icon = card.icon;
+          return (
+            <div
+              key={card.label}
+              className="bf-glass bf-card-hover rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3"
+            >
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">{card.label}</p>
+                <p className="text-2xl sm:text-3xl font-extrabold mt-1 tracking-tight">
+                  <AnimatedNumber value={card.value} suffix={card.suffix || ''} />
+                </p>
+              </div>
+              <div
+                className={`w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br ${card.color} text-white flex items-center justify-center shadow-md shrink-0`}
+              >
+                <Icon className="w-5 h-5 sm:w-6 sm:h-6" />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Recharts 圖表區 */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="bf-glass rounded-2xl p-5">
+          <h3 className="text-sm font-bold mb-4">近 7 日打包進度趨勢</h3>
+          {items.length === 0 ? (
+            <p className="text-sm text-slate-400 text-center py-12">尚無物品資料可繪製趨勢圖</p>
+          ) : (
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={trendData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
+                  <XAxis dataKey="date" stroke={axisColor} fontSize={12} />
+                  <YAxis stroke={axisColor} fontSize={12} allowDecimals={false} />
+                  <Tooltip />
+                  <Legend />
+                  <Area type="monotone" dataKey="新增物品" stroke="#b45309" fill="#b45309" fillOpacity={0.2} />
+                  <Area type="monotone" dataKey="已裝箱" stroke="#0f766e" fill="#0f766e" fillOpacity={0.2} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+
+        <div className="bf-glass rounded-2xl p-5">
+          <h3 className="text-sm font-bold mb-4">箱子狀態分布</h3>
+          {boxStatusData.length === 0 ? (
+            <p className="text-sm text-slate-400 text-center py-12">尚未建立任何箱子</p>
+          ) : (
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={boxStatusData}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={52}
+                    outerRadius={86}
+                    paddingAngle={3}
+                  >
+                    {boxStatusData.map((entry, idx) => (
+                      <Cell key={entry.name} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                  <Legend />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+
+        <div className="bf-glass rounded-2xl p-5">
+          <h3 className="text-sm font-bold mb-4">物品分類統計</h3>
+          {categoryData.length === 0 ? (
+            <p className="text-sm text-slate-400 text-center py-12">尚無物品分類數據</p>
+          ) : (
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={categoryData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
+                  <XAxis dataKey="name" stroke={axisColor} fontSize={12} />
+                  <YAxis stroke={axisColor} fontSize={12} allowDecimals={false} />
+                  <Tooltip />
+                  <Bar dataKey="數量" fill="#b45309" radius={[8, 8, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+
+        <div className="bf-glass rounded-2xl p-5">
+          <h3 className="text-sm font-bold mb-4">各存放位置箱子分布</h3>
+          {locationData.length === 0 ? (
+            <p className="text-sm text-slate-400 text-center py-12">尚無位置箱數數據</p>
+          ) : (
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={locationData} layout="vertical">
+                  <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
+                  <XAxis type="number" stroke={axisColor} fontSize={12} allowDecimals={false} />
+                  <YAxis type="category" dataKey="name" stroke={axisColor} fontSize={12} width={72} />
+                  <Tooltip />
+                  <Bar dataKey="箱數" fill="#0f766e" radius={[0, 8, 8, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 最近操作紀錄 */}
+      <div className="bf-glass rounded-2xl p-5">
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-sm font-bold">最近操作紀錄</h3>
+          <button
+            type="button"
+            onClick={() => onNavigate('progress')}
+            className="text-xs font-semibold text-amber-600 dark:text-amber-400 hover:underline"
+          >
+            前往裝箱進度 →
+          </button>
+        </div>
+        {activityLogs.length === 0 ? (
+          <p className="text-sm text-slate-400 py-4 text-center">目前尚無操作紀錄</p>
+        ) : (
+          <div className="divide-y divide-slate-200/60 dark:divide-slate-700/60">
+            {activityLogs.slice(0, 8).map((log) => (
+              <div key={log.id} className="py-2.5 flex items-center justify-between gap-3 text-sm">
+                <div className="min-w-0">
+                  <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 mr-2">
+                    {log.action}
+                  </span>
+                  <span className="truncate">{log.detail}</span>
+                </div>
+                <span className="text-xs text-slate-400 shrink-0">{formatDateTime(log.createdAt)}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -1668,11 +1766,13 @@ function ItemsView({
   categories,
   locations,
   globalSearch,
-  onOpenNewItem,
-  onEditItem,
-  onDeleteItem,
-  onMoveItemToBox,
-  onBatchStatusUpdate,
+  onAdd,
+  onEdit,
+  onDelete,
+  onViewDetail,
+  onMoveItem,
+  onBatchUpdateStatus,
+  onOpenScanner,
 }) {
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('');
@@ -1680,12 +1780,18 @@ function ItemsView({
   const [locFilter, setLocFilter] = useState('');
   const [fragileOnly, setFragileOnly] = useState(false);
   const [valuableOnly, setValuableOnly] = useState(false);
+  const [showAdvFilter, setShowAdvFilter] = useState(false);
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [minPrice, setMinPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
+  const [minWeight, setMinWeight] = useState('');
+  const [maxWeight, setMaxWeight] = useState('');
   const [sortBy, setSortBy] = useState('createdAt_desc');
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState([]);
-  const [detailItem, setDetailItem] = useState(null);
-  const [moveTargetItem, setMoveTargetItem] = useState(null);
-  const [targetBoxId, setTargetBoxId] = useState('');
+  const [batchStatus, setBatchStatus] = useState('已裝箱');
+
   const pageSize = 10;
 
   const boxMap = useMemo(() => {
@@ -1697,25 +1803,33 @@ function ItemsView({
   }, [boxes]);
 
   const filtered = useMemo(() => {
-    const q = (search || globalSearch || '').trim().toLowerCase();
+    const q = `${search} ${globalSearch}`.trim().toLowerCase();
     return items
       .filter((it) => {
-        const box = boxMap[it.boxId];
         if (q) {
-          const hit =
-            it.name?.toLowerCase().includes(q) ||
-            it.category?.toLowerCase().includes(q) ||
-            it.location?.toLowerCase().includes(q) ||
-            it.notes?.toLowerCase().includes(q) ||
-            box?.boxCode?.toLowerCase().includes(q) ||
-            box?.name?.toLowerCase().includes(q);
-          if (!hit) return false;
+          const box = boxMap[it.boxId];
+          const hay = `${it.name} ${it.category} ${it.location} ${it.notes || ''} ${box?.code || ''} ${box?.name || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
         }
         if (catFilter && it.category !== catFilter) return false;
         if (statusFilter && it.status !== statusFilter) return false;
         if (locFilter && it.location !== locFilter) return false;
         if (fragileOnly && !it.isFragile) return false;
         if (valuableOnly && !it.isValuable) return false;
+        if (dateFrom && formatDate(it.createdAt) < dateFrom) return false;
+        if (dateTo && formatDate(it.createdAt) > dateTo) return false;
+        if (minPrice !== '' && (it.price === null || it.price === undefined || Number(it.price) < Number(minPrice))) {
+          return false;
+        }
+        if (maxPrice !== '' && (it.price === null || it.price === undefined || Number(it.price) > Number(maxPrice))) {
+          return false;
+        }
+        if (minWeight !== '' && (it.weight === null || it.weight === undefined || Number(it.weight) < Number(minWeight))) {
+          return false;
+        }
+        if (maxWeight !== '' && (it.weight === null || it.weight === undefined || Number(it.weight) > Number(maxWeight))) {
+          return false;
+        }
         return true;
       })
       .sort((a, b) => {
@@ -1725,14 +1839,28 @@ function ItemsView({
         if (sortBy === 'qty_desc') return (Number(b.quantity) || 0) - (Number(a.quantity) || 0);
         return 0;
       });
-  }, [items, search, globalSearch, catFilter, statusFilter, locFilter, fragileOnly, valuableOnly, sortBy, boxMap]);
+  }, [
+    items,
+    search,
+    globalSearch,
+    catFilter,
+    statusFilter,
+    locFilter,
+    fragileOnly,
+    valuableOnly,
+    dateFrom,
+    dateTo,
+    minPrice,
+    maxPrice,
+    minWeight,
+    maxWeight,
+    sortBy,
+    boxMap,
+  ]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
-
-  const toggleSelect = (id) => {
-    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  };
+  const safePage = Math.min(page, totalPages);
+  const pageItems = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   const clearFilters = () => {
     setSearch('');
@@ -1741,16 +1869,70 @@ function ItemsView({
     setLocFilter('');
     setFragileOnly(false);
     setValuableOnly(false);
+    setDateFrom('');
+    setDateTo('');
+    setMinPrice('');
+    setMaxPrice('');
+    setMinWeight('');
+    setMaxWeight('');
     setPage(1);
+  };
+
+  const hasActiveFilter = Boolean(
+    search ||
+      catFilter ||
+      statusFilter ||
+      locFilter ||
+      fragileOnly ||
+      valuableOnly ||
+      dateFrom ||
+      dateTo ||
+      minPrice !== '' ||
+      maxPrice !== '' ||
+      minWeight !== '' ||
+      maxWeight !== ''
+  );
+
+  const toggleSelect = (id) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const handleBatchApply = async () => {
+    if (selectedIds.length === 0) return;
+    await onBatchUpdateStatus(selectedIds, batchStatus);
+    setSelectedIds([]);
   };
 
   return (
     <div className="space-y-5">
-      {/* 工具列 */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-extrabold tracking-tight">物品管理</h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400">共 {filtered.length} 項符合條件的物品</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={onOpenScanner}
+            className="bf-btn-secondary px-3.5 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5"
+          >
+            <QrCode className="w-4 h-4" /> 掃描箱號
+          </button>
+          <button
+            type="button"
+            onClick={onAdd}
+            className="bf-btn-primary px-4 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5"
+          >
+            <Plus className="w-4 h-4" /> 新增物品
+          </button>
+        </div>
+      </div>
+
+      {/* 搜尋與篩選列 */}
       <div className="bf-glass rounded-2xl p-4 space-y-3">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+          <div className="relative lg:col-span-2">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
@@ -1758,26 +1940,17 @@ function ItemsView({
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              placeholder="搜尋物品名稱、箱號、箱名、位置或備註..."
-              className="bf-input w-full pl-10 pr-4 py-2.5 rounded-xl text-sm"
+              placeholder="搜尋物品名稱、箱號、備註..."
+              className="bf-input w-full pl-9 pr-3 py-2 rounded-xl text-sm"
             />
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button onClick={onOpenNewItem} className="bf-btn-primary px-4 py-2.5 rounded-xl text-sm font-bold inline-flex items-center gap-1.5">
-              <Plus className="w-4 h-4" /> 新增物品
-            </button>
-          </div>
-        </div>
-
-        {/* 篩選列 */}
-        <div className="flex flex-wrap items-center gap-2.5">
           <select
             value={catFilter}
             onChange={(e) => {
               setCatFilter(e.target.value);
               setPage(1);
             }}
-            className="bf-input px-3 py-2 rounded-xl text-xs"
+            className="bf-input px-3 py-2 rounded-xl text-sm"
           >
             <option value="">全部分類</option>
             {categories.map((c) => (
@@ -1786,14 +1959,13 @@ function ItemsView({
               </option>
             ))}
           </select>
-
           <select
             value={statusFilter}
             onChange={(e) => {
               setStatusFilter(e.target.value);
               setPage(1);
             }}
-            className="bf-input px-3 py-2 rounded-xl text-xs"
+            className="bf-input px-3 py-2 rounded-xl text-sm"
           >
             <option value="">全部狀態</option>
             {ITEM_STATUSES.map((s) => (
@@ -1802,14 +1974,13 @@ function ItemsView({
               </option>
             ))}
           </select>
-
           <select
             value={locFilter}
             onChange={(e) => {
               setLocFilter(e.target.value);
               setPage(1);
             }}
-            className="bf-input px-3 py-2 rounded-xl text-xs"
+            className="bf-input px-3 py-2 rounded-xl text-sm"
           >
             <option value="">全部位置</option>
             {locations.map((l) => (
@@ -1818,11 +1989,13 @@ function ItemsView({
               </option>
             ))}
           </select>
+        </div>
 
+        <div className="flex flex-wrap items-center gap-2">
           <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
-            className="bf-input px-3 py-2 rounded-xl text-xs"
+            className="bf-input px-3 py-1.5 rounded-xl text-xs font-semibold"
           >
             <option value="createdAt_desc">最新建立優先</option>
             <option value="createdAt_asc">最早建立優先</option>
@@ -1833,186 +2006,261 @@ function ItemsView({
           <button
             type="button"
             onClick={() => setFragileOnly((v) => !v)}
-            className={`px-3 py-2 rounded-xl text-xs font-semibold border transition ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
               fragileOnly
                 ? 'bg-rose-500/15 border-rose-500 text-rose-500'
                 : 'border-slate-300 dark:border-slate-700 text-slate-500'
             }`}
           >
-            ⚠️ 易碎
+            🫧 易碎
           </button>
 
           <button
             type="button"
             onClick={() => setValuableOnly((v) => !v)}
-            className={`px-3 py-2 rounded-xl text-xs font-semibold border transition ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
               valuableOnly
-                ? 'bg-amber-500/15 border-amber-500 text-amber-500'
+                ? 'bg-amber-500/15 border-amber-500 text-amber-600'
                 : 'border-slate-300 dark:border-slate-700 text-slate-500'
             }`}
           >
             💎 貴重
           </button>
 
-          {(search || catFilter || statusFilter || locFilter || fragileOnly || valuableOnly) && (
-            <button onClick={clearFilters} className="text-xs font-semibold text-indigo-500 hover:underline px-2">
+          <button
+            type="button"
+            onClick={() => setShowAdvFilter((v) => !v)}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold border inline-flex items-center gap-1 transition ${
+              showAdvFilter
+                ? 'bg-amber-500/15 border-amber-600 text-amber-700 dark:text-amber-300'
+                : 'border-slate-300 dark:border-slate-700 text-slate-500'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            {showAdvFilter ? '收合區間篩選' : '進階區間篩選'}
+          </button>
+
+          {hasActiveFilter && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="text-xs font-semibold text-amber-600 hover:underline px-2"
+            >
               清除篩選
             </button>
           )}
         </div>
 
-        {/* 批次操作列 */}
-        {selectedIds.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-700">
-            <span className="text-xs font-bold text-indigo-500">已選取 {selectedIds.length} 件物品</span>
-            <div className="flex flex-wrap gap-2">
-              <button
-                onClick={async () => {
-                  await onBatchStatusUpdate(selectedIds, '已封箱');
-                  setSelectedIds([]);
-                }}
-                className="bf-btn-secondary px-3 py-1.5 rounded-lg text-xs font-semibold"
-              >
-                批次標記「已封箱」
-              </button>
-              <button
-                onClick={async () => {
-                  await onBatchStatusUpdate(selectedIds, '已完成');
-                  setSelectedIds([]);
-                }}
-                className="bf-btn-secondary px-3 py-1.5 rounded-lg text-xs font-semibold"
-              >
-                批次標記「已完成」
-              </button>
-              <button onClick={() => setSelectedIds([])} className="text-xs text-slate-500 px-2">
-                取消選取
-              </button>
+        {showAdvFilter && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-slate-500">建立日期區間</label>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="date"
+                  value={dateFrom}
+                  onChange={(e) => setDateFrom(e.target.value)}
+                  className="bf-input w-full px-2.5 py-1.5 rounded-lg text-xs"
+                />
+                <span className="text-xs text-slate-400">~</span>
+                <input
+                  type="date"
+                  value={dateTo}
+                  onChange={(e) => setDateTo(e.target.value)}
+                  className="bf-input w-full px-2.5 py-1.5 rounded-lg text-xs"
+                />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-slate-500">估計價值區間（元）</label>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="number"
+                  min="0"
+                  placeholder="最低"
+                  value={minPrice}
+                  onChange={(e) => setMinPrice(e.target.value)}
+                  className="bf-input w-full px-2.5 py-1.5 rounded-lg text-xs"
+                />
+                <span className="text-xs text-slate-400">~</span>
+                <input
+                  type="number"
+                  min="0"
+                  placeholder="最高"
+                  value={maxPrice}
+                  onChange={(e) => setMaxPrice(e.target.value)}
+                  className="bf-input w-full px-2.5 py-1.5 rounded-lg text-xs"
+                />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-slate-500">重量區間（kg）</label>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  placeholder="最輕"
+                  value={minWeight}
+                  onChange={(e) => setMinWeight(e.target.value)}
+                  className="bf-input w-full px-2.5 py-1.5 rounded-lg text-xs"
+                />
+                <span className="text-xs text-slate-400">~</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  placeholder="最重"
+                  value={maxWeight}
+                  onChange={(e) => setMaxWeight(e.target.value)}
+                  className="bf-input w-full px-2.5 py-1.5 rounded-lg text-xs"
+                />
+              </div>
             </div>
           </div>
         )}
       </div>
 
+      {/* 批次操作列 */}
+      {selectedIds.length > 0 && (
+        <div className="bf-glass rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 border-amber-500/40">
+          <span className="text-sm font-semibold">已選取 {selectedIds.length} 件物品</span>
+          <div className="flex items-center gap-2">
+            <select
+              value={batchStatus}
+              onChange={(e) => setBatchStatus(e.target.value)}
+              className="bf-input px-3 py-1.5 rounded-xl text-xs"
+            >
+              {ITEM_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={handleBatchApply}
+              className="bf-btn-primary px-3.5 py-1.5 rounded-xl text-xs font-bold"
+            >
+              批次更新狀態
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedIds([])}
+              className="text-xs text-slate-500 hover:underline px-2"
+            >
+              取消選取
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 物品表格 */}
       {filtered.length === 0 ? (
         <EmptyState
           icon={Package}
-          title="尚未找到符合條件的物品"
-          description="點擊下方按鈕建立您的第一件物品，並指派分類與裝箱狀態。"
-          actionLabel="立即新增物品"
-          onAction={onOpenNewItem}
+          title="尚未建立符合條件的物品"
+          description="您可以立即新增物品並指派至對應箱子，隨時掌握每一件物品的位置。"
+          actionLabel="新增第一件物品"
+          onAction={onAdd}
         />
       ) : (
         <div className="bf-glass rounded-2xl overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
+            <table className="w-full text-left border-collapse min-w-[760px]">
               <thead>
-                <tr className="border-b border-slate-200/80 dark:border-slate-700/80 bg-slate-100/60 dark:bg-slate-800/50 text-xs uppercase text-slate-500 dark:text-slate-400">
+                <tr className="border-b border-slate-200/70 dark:border-slate-700/70 text-xs uppercase text-slate-500">
                   <th className="py-3.5 px-4 w-10">
                     <input
                       type="checkbox"
-                      checked={paged.length > 0 && paged.every((i) => selectedIds.includes(i.id))}
+                      checked={pageItems.length > 0 && pageItems.every((i) => selectedIds.includes(i.id))}
                       onChange={(e) => {
                         if (e.target.checked) {
-                          setSelectedIds((prev) => Array.from(new Set([...prev, ...paged.map((i) => i.id)])));
+                          setSelectedIds(Array.from(new Set([...selectedIds, ...pageItems.map((i) => i.id)])));
                         } else {
-                          setSelectedIds((prev) => prev.filter((id) => !paged.some((p) => p.id === id)));
+                          setSelectedIds(selectedIds.filter((id) => !pageItems.some((i) => i.id === id)));
                         }
                       }}
-                      className="w-4 h-4 rounded accent-indigo-500"
                     />
                   </th>
-                  <th className="py-3.5 px-4">物品名稱</th>
-                  <th className="py-3.5 px-4">分類</th>
-                  <th className="py-3.5 px-4">數量</th>
-                  <th className="py-3.5 px-4">所屬箱子</th>
-                  <th className="py-3.5 px-4">存放位置</th>
-                  <th className="py-3.5 px-4">狀態</th>
+                  <th className="py-3.5 px-3">物品名稱</th>
+                  <th className="py-3.5 px-3">分類</th>
+                  <th className="py-3.5 px-3">數量</th>
+                  <th className="py-3.5 px-3">所屬箱子</th>
+                  <th className="py-3.5 px-3">存放位置</th>
+                  <th className="py-3.5 px-3">打包狀態</th>
                   <th className="py-3.5 px-4 text-right">操作</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200/60 dark:divide-slate-700/60">
-                {paged.map((it) => {
+              <tbody className="divide-y divide-slate-200/60 dark:divide-slate-700/60 text-sm">
+                {pageItems.map((it) => {
                   const box = boxMap[it.boxId];
                   return (
-                    <tr key={it.id} className="hover:bg-indigo-500/5 transition">
+                    <tr key={it.id} className="hover:bg-amber-500/5 transition">
                       <td className="py-3 px-4">
                         <input
                           type="checkbox"
                           checked={selectedIds.includes(it.id)}
                           onChange={() => toggleSelect(it.id)}
-                          className="w-4 h-4 rounded accent-indigo-500"
                         />
                       </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-3">
-                          {it.photoUrl ? (
-                            <img
-                              src={it.photoUrl}
-                              alt={it.name}
-                              className="w-9 h-9 rounded-lg object-cover shrink-0 border border-slate-200 dark:border-slate-700"
-                            />
-                          ) : (
-                            <div className="w-9 h-9 rounded-lg bg-indigo-500/10 text-indigo-500 flex items-center justify-center shrink-0">
-                              <Package className="w-4 h-4" />
-                            </div>
-                          )}
-                          <div>
-                            <div className="font-bold flex items-center gap-1.5">
-                              <span>{it.name}</span>
-                              {it.isFragile && <span title="易碎">⚠️</span>}
-                              {it.isValuable && <span title="貴重">💎</span>}
-                            </div>
-                            <div className="text-xs text-slate-500">{formatDate(it.createdAt)}</div>
-                          </div>
+                      <td className="py-3 px-3">
+                        <div className="font-semibold flex items-center gap-1.5">
+                          <span>{it.name}</span>
+                          {it.isFragile && <span title="易碎">🫧</span>}
+                          {it.isValuable && <span title="貴重">💎</span>}
                         </div>
+                        <div className="text-xs text-slate-400">{formatDate(it.createdAt)}</div>
                       </td>
-                      <td className="py-3 px-4 whitespace-nowrap">{it.category}</td>
-                      <td className="py-3 px-4 whitespace-nowrap font-semibold">
+                      <td className="py-3 px-3">{it.category || '其他'}</td>
+                      <td className="py-3 px-3 font-medium">
                         {it.quantity} {it.unit || '件'}
                       </td>
-                      <td className="py-3 px-4 whitespace-nowrap">
+                      <td className="py-3 px-3">
                         {box ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-500/10 text-indigo-500 text-xs font-bold">
-                            <Box className="w-3.5 h-3.5" />
-                            {box.boxCode}
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-mono font-bold bg-teal-500/15 text-teal-700 dark:text-teal-300">
+                            {box.code}
                           </span>
                         ) : (
                           <span className="text-xs text-slate-400">未裝箱</span>
                         )}
                       </td>
-                      <td className="py-3 px-4 whitespace-nowrap text-xs">{it.location || '-'}</td>
-                      <td className="py-3 px-4">
-                        <StatusBadge status={it.status} />
+                      <td className="py-3 px-3 text-xs">{it.location || '-'}</td>
+                      <td className="py-3 px-3">
+                        <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${getStatusBadgeClass(it.status)}`}>
+                          {it.status}
+                        </span>
                       </td>
-                      <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1">
+                      <td className="py-3 px-4">
+                        <div className="flex items-center justify-end gap-1">
                           <button
-                            onClick={() => setDetailItem(it)}
-                            className="p-2 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700/70 text-slate-500 hover:text-indigo-500 transition"
+                            type="button"
+                            onClick={() => onViewDetail(it)}
+                            className="p-2 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-700/60"
                             title="查看詳情"
                           >
                             <Eye className="w-4 h-4" />
                           </button>
                           <button
-                            onClick={() => {
-                              setMoveTargetItem(it);
-                              setTargetBoxId(it.boxId || '');
-                            }}
-                            className="p-2 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700/70 text-slate-500 hover:text-cyan-500 transition"
+                            type="button"
+                            onClick={() => onMoveItem(it)}
+                            className="p-2 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-700/60 text-teal-600"
                             title="移動至其他箱子"
                           >
                             <ArrowRightLeft className="w-4 h-4" />
                           </button>
                           <button
-                            onClick={() => onEditItem(it)}
-                            className="p-2 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700/70 text-slate-500 hover:text-amber-500 transition"
+                            type="button"
+                            onClick={() => onEdit(it)}
+                            className="p-2 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-700/60 text-amber-600"
                             title="編輯"
                           >
-                            <Edit2 className="w-4 h-4" />
+                            <Edit3 className="w-4 h-4" />
                           </button>
                           <button
-                            onClick={() => onDeleteItem(it)}
-                            className="p-2 rounded-lg hover:bg-rose-500/15 text-slate-500 hover:text-rose-500 transition"
+                            type="button"
+                            onClick={() => onDelete(it)}
+                            className="p-2 rounded-lg hover:bg-rose-500/15 text-rose-500"
                             title="刪除"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -2026,791 +2274,205 @@ function ItemsView({
             </table>
           </div>
 
-          {/* 分頁 */}
-          <div className="flex items-center justify-between px-4 py-3 border-t border-slate-200/70 dark:border-slate-700/70 text-xs">
-            <span className="text-slate-500">
-              共 {filtered.length} 件物品，第 {page} / {totalPages} 頁
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="bf-btn-secondary p-1.5 rounded-lg disabled:opacity-40"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="bf-btn-secondary p-1.5 rounded-lg disabled:opacity-40"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 物品詳情 Modal */}
-      <Modal
-        isOpen={Boolean(detailItem)}
-        onClose={() => setDetailItem(null)}
-        title={detailItem?.name || '物品詳情'}
-        subtitle={`建立日期：${formatDateTime(detailItem?.createdAt)}`}
-        maxWidth="max-w-lg"
-      >
-        {detailItem && (
-          <div className="space-y-4">
-            {detailItem.photoUrl && (
-              <img
-                src={detailItem.photoUrl}
-                alt={detailItem.name}
-                className="w-full h-48 object-cover rounded-xl border border-slate-200 dark:border-slate-700"
-              />
-            )}
-            <div className="grid grid-cols-2 gap-3 text-sm">
-              <div className="p-3 rounded-xl bg-slate-100/80 dark:bg-slate-800/70">
-                <p className="text-xs text-slate-500">分類</p>
-                <p className="font-bold mt-0.5">{detailItem.category}</p>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-100/80 dark:bg-slate-800/70">
-                <p className="text-xs text-slate-500">數量</p>
-                <p className="font-bold mt-0.5">
-                  {detailItem.quantity} {detailItem.unit || '件'}
-                </p>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-100/80 dark:bg-slate-800/70">
-                <p className="text-xs text-slate-500">所屬箱子</p>
-                <p className="font-bold mt-0.5">
-                  {boxMap[detailItem.boxId]
-                    ? `${boxMap[detailItem.boxId].boxCode} (${boxMap[detailItem.boxId].name})`
-                    : '尚未裝箱'}
-                </p>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-100/80 dark:bg-slate-800/70">
-                <p className="text-xs text-slate-500">打包狀態</p>
-                <div className="mt-1">
-                  <StatusBadge status={detailItem.status} />
-                </div>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-100/80 dark:bg-slate-800/70">
-                <p className="text-xs text-slate-500">存放位置</p>
-                <p className="font-bold mt-0.5">{detailItem.location || '未設定'}</p>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-100/80 dark:bg-slate-800/70">
-                <p className="text-xs text-slate-500">重要程度</p>
-                <p className="font-bold mt-0.5">{detailItem.importance || '一般'}</p>
-              </div>
-              {detailItem.price !== null && detailItem.price !== undefined && (
-                <div className="p-3 rounded-xl bg-slate-100/80 dark:bg-slate-800/70">
-                  <p className="text-xs text-slate-500">估計價值</p>
-                  <p className="font-bold mt-0.5">NT$ {Number(detailItem.price).toLocaleString()}</p>
-                </div>
-              )}
-              {detailItem.weight !== null && detailItem.weight !== undefined && (
-                <div className="p-3 rounded-xl bg-slate-100/80 dark:bg-slate-800/70">
-                  <p className="text-xs text-slate-500">重量</p>
-                  <p className="font-bold mt-0.5">{detailItem.weight} kg</p>
-                </div>
-              )}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {detailItem.isFragile && (
-                <span className="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-500 text-xs font-bold">⚠️ 易碎物品</span>
-              )}
-              {detailItem.isValuable && (
-                <span className="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-500 text-xs font-bold">💎 貴重物品</span>
-              )}
-              {detailItem.specialHandling && (
-                <span className="px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-500 text-xs font-bold">🛡️ 需特殊處理</span>
-              )}
-            </div>
-            {detailItem.notes && (
-              <div className="p-3 rounded-xl bg-slate-100/80 dark:bg-slate-800/70 text-sm">
-                <p className="text-xs text-slate-500 mb-1">備註</p>
-                <p>{detailItem.notes}</p>
-              </div>
-            )}
-          </div>
-        )}
-      </Modal>
-
-      {/* 快速移動物品至其他箱子 Modal */}
-      <Modal
-        isOpen={Boolean(moveTargetItem)}
-        onClose={() => setMoveTargetItem(null)}
-        title="移動物品至箱子"
-        subtitle={`物品：${moveTargetItem?.name || ''}`}
-        maxWidth="max-w-md"
-      >
-        <div className="space-y-4">
-          <div>
-            <label className="bf-label">選擇目標箱子</label>
-            <select
-              value={targetBoxId}
-              onChange={(e) => setTargetBoxId(e.target.value)}
-              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
-            >
-              <option value="">（移出箱子／設為未裝箱）</option>
-              {boxes.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.boxCode} － {b.name}（{b.status}）
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="flex justify-end gap-2">
-            <button onClick={() => setMoveTargetItem(null)} className="bf-btn-secondary px-4 py-2 rounded-xl text-sm font-semibold">
-              取消
-            </button>
-            <button
-              onClick={async () => {
-                await onMoveItemToBox(moveTargetItem, targetBoxId);
-                setMoveTargetItem(null);
-              }}
-              className="bf-btn-primary px-5 py-2 rounded-xl text-sm font-bold"
-            >
-              確認移動
-            </button>
-          </div>
-        </div>
-      </Modal>
-    </div>
-  );
-}
-
-/* ============================================================================
- * 10. 箱子管理頁面與表單／詳情 Modal
- * ========================================================================== */
-function BoxFormModal({
-  isOpen,
-  onClose,
-  editingBox,
-  boxes,
-  locations,
-  boxCodePrefix,
-  onSubmit,
-}) {
-  const generateUniqueCode = useCallback(() => {
-    const prefix = (boxCodePrefix || 'BF').trim().toUpperCase();
-    let num = boxes.length + 1;
-    let candidate = `${prefix}-${String(num).padStart(3, '0')}`;
-    const existing = new Set(boxes.map((b) => b.boxCode?.toUpperCase()));
-    while (existing.has(candidate.toUpperCase())) {
-      num++;
-      candidate = `${prefix}-${String(num).padStart(3, '0')}`;
-    }
-    return candidate;
-  }, [boxes, boxCodePrefix]);
-
-  const [form, setForm] = useState({
-    name: '',
-    boxCode: '',
-    type: '紙箱',
-    color: '#6366f1',
-    dimensions: '',
-    capacity: '',
-    destination: '',
-    location: '',
-    status: '尚未使用',
-    precautions: '',
-    notes: '',
-  });
-  const [errors, setErrors] = useState({});
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    if (editingBox) {
-      setForm({
-        name: editingBox.name || '',
-        boxCode: editingBox.boxCode || '',
-        type: editingBox.type || '紙箱',
-        color: editingBox.color || '#6366f1',
-        dimensions: editingBox.dimensions || '',
-        capacity: editingBox.capacity ?? '',
-        destination: editingBox.destination || '',
-        location: editingBox.location || '',
-        status: editingBox.status || '尚未使用',
-        precautions: editingBox.precautions || '',
-        notes: editingBox.notes || '',
-      });
-    } else {
-      setForm({
-        name: '',
-        boxCode: generateUniqueCode(),
-        type: '紙箱',
-        color: '#6366f1',
-        dimensions: '',
-        capacity: '',
-        destination: locations[1]?.name || locations[0]?.name || '',
-        location: locations[0]?.name || '',
-        status: '尚未使用',
-        precautions: '',
-        notes: '',
-      });
-    }
-    setErrors({});
-  }, [isOpen, editingBox, generateUniqueCode, locations]);
-
-  const validate = () => {
-    const e = {};
-    if (!form.name.trim()) e.name = '箱子名稱為必填欄位';
-    const code = form.boxCode.trim().toUpperCase();
-    if (!code) e.boxCode = '箱號不可空白';
-    const dup = boxes.find((b) => b.id !== editingBox?.id && b.boxCode?.toUpperCase() === code);
-    if (dup) e.boxCode = `箱號「${code}」已存在，請更換其他箱號`;
-    if (form.capacity !== '' && Number(form.capacity) < 0) e.capacity = '容量／承重不得為負數';
-    setErrors(e);
-    return Object.keys(e).length === 0;
-  };
-
-  const handleSubmit = async (ev) => {
-    ev.preventDefault();
-    if (saving || !validate()) return;
-    setSaving(true);
-    try {
-      await onSubmit(
-        {
-          name: form.name.trim(),
-          boxCode: form.boxCode.trim().toUpperCase(),
-          type: form.type,
-          color: form.color,
-          dimensions: form.dimensions.trim(),
-          capacity: form.capacity === '' ? null : Number(form.capacity),
-          destination: form.destination.trim(),
-          location: form.location.trim(),
-          status: form.status,
-          precautions: form.precautions.trim(),
-          notes: form.notes.trim(),
-        },
-        editingBox
-      );
-      onClose();
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title={editingBox ? '編輯箱子資料' : '建立新箱子'}
-      subtitle="系統會自動產生唯一箱號，您也可手動自訂"
-      maxWidth="max-w-2xl"
-    >
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="bf-label">
-              箱子名稱 <span className="text-rose-500">*</span>
-            </label>
-            <input
-              type="text"
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              placeholder="例如：主臥冬季衣物箱"
-              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
-            />
-            {errors.name && <p className="text-xs text-rose-500 mt-1">{errors.name}</p>}
-          </div>
-
-          <div>
-            <label className="bf-label">
-              箱號 <span className="text-rose-500">*</span>
-            </label>
-            <input
-              type="text"
-              value={form.boxCode}
-              onChange={(e) => setForm({ ...form, boxCode: e.target.value })}
-              placeholder="例如：BF-001"
-              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono uppercase"
-            />
-            {errors.boxCode && <p className="text-xs text-rose-500 mt-1">{errors.boxCode}</p>}
-          </div>
-
-          <div>
-            <label className="bf-label">箱子類型</label>
-            <select
-              value={form.type}
-              onChange={(e) => setForm({ ...form, type: e.target.value })}
-              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
-            >
-              {BOX_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="bf-label">識別標籤顏色</label>
-            <div className="flex items-center gap-2">
-              <input
-                type="color"
-                value={form.color}
-                onChange={(e) => setForm({ ...form, color: e.target.value })}
-                className="w-11 h-10 rounded-xl cursor-pointer border-0 bg-transparent"
-              />
-              <input
-                type="text"
-                value={form.color}
-                onChange={(e) => setForm({ ...form, color: e.target.value })}
-                className="bf-input flex-1 px-3 py-2 rounded-xl text-xs font-mono"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="bf-label">目的地</label>
-            <select
-              value={form.destination}
-              onChange={(e) => setForm({ ...form, destination: e.target.value })}
-              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
-            >
-              <option value="">（未指定）</option>
-              {locations.map((l) => (
-                <option key={l.id || l.name} value={l.name}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="bf-label">目前存放位置</label>
-            <select
-              value={form.location}
-              onChange={(e) => setForm({ ...form, location: e.target.value })}
-              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
-            >
-              <option value="">（未指定）</option>
-              {locations.map((l) => (
-                <option key={l.id || l.name} value={l.name}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="bf-label">箱子狀態</label>
-            <select
-              value={form.status}
-              onChange={(e) => setForm({ ...form, status: e.target.value })}
-              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
-            >
-              {BOX_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="bf-label">尺寸</label>
-              <input
-                type="text"
-                value={form.dimensions}
-                onChange={(e) => setForm({ ...form, dimensions: e.target.value })}
-                placeholder="45x35x30cm"
-                className="bf-input w-full px-3 py-2.5 rounded-xl text-sm"
-              />
-            </div>
-            <div>
-              <label className="bf-label">承重(kg)</label>
-              <input
-                type="number"
-                min="0"
-                step="any"
-                value={form.capacity}
-                onChange={(e) => setForm({ ...form, capacity: e.target.value })}
-                placeholder="20"
-                className="bf-input w-full px-3 py-2.5 rounded-xl text-sm"
-              />
-              {errors.capacity && <p className="text-xs text-rose-500 mt-1">{errors.capacity}</p>}
-            </div>
-          </div>
-
-          <div className="sm:col-span-2">
-            <label className="bf-label">注意事項（將顯示於標籤上）</label>
-            <input
-              type="text"
-              value={form.precautions}
-              onChange={(e) => setForm({ ...form, precautions: e.target.value })}
-              placeholder="例如：內含易碎餐具，禁止重壓、請勿倒置"
-              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
-            />
-          </div>
-
-          <div className="sm:col-span-2">
-            <label className="bf-label">備註</label>
-            <textarea
-              rows={2}
-              value={form.notes}
-              onChange={(e) => setForm({ ...form, notes: e.target.value })}
-              placeholder="其他補充說明..."
-              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
-            />
-          </div>
-        </div>
-
-        <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-700">
-          <button type="button" onClick={onClose} className="bf-btn-secondary px-4 py-2.5 rounded-xl text-sm font-semibold">
-            取消
-          </button>
-          <button
-            type="submit"
-            disabled={saving}
-            className="bf-btn-primary px-6 py-2.5 rounded-xl text-sm font-bold inline-flex items-center gap-2"
-          >
-            {saving && <RefreshCw className="w-4 h-4 animate-spin" />}
-            {editingBox ? '儲存變更' : '建立箱子'}
-          </button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
-function BoxDetailModal({
-  box,
-  onClose,
-  items,
-  onUpdateStatus,
-  onPackItem,
-  onUnpackItem,
-  onPrintList,
-  onPrintLabel,
-}) {
-  const [selectedItemId, setSelectedItemId] = useState('');
-  const boxItems = useMemo(() => items.filter((i) => i.boxId === box?.id), [items, box]);
-  const unpackedItems = useMemo(() => items.filter((i) => !i.boxId), [items]);
-
-  if (!box) return null;
-
-  return (
-    <Modal
-      isOpen={Boolean(box)}
-      onClose={onClose}
-      title={`${box.boxCode} － ${box.name}`}
-      subtitle={`建立日期：${formatDateTime(box.createdAt)} ｜ 最後更新：${formatDateTime(box.updatedAt)}`}
-      maxWidth="max-w-3xl"
-    >
-      <div className="space-y-5">
-        {/* 上半部：基本資訊 + QR Code */}
-        <div className="flex flex-col sm:flex-row gap-5 items-start justify-between p-4 rounded-2xl bg-slate-100/70 dark:bg-slate-800/60">
-          <div className="space-y-2 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                className="w-4 h-4 rounded-full"
-                style={{ backgroundColor: box.color || '#6366f1' }}
-              />
-              <span className="text-xs font-bold px-2.5 py-0.5 rounded-md bg-slate-200 dark:bg-slate-700">
-                {box.type}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between px-4 py-3 border-t border-slate-200/70 dark:border-slate-700/70 text-xs">
+              <span className="text-slate-500">
+                第 {safePage} / {totalPages} 頁（共 {filtered.length} 筆）
               </span>
-              <StatusBadge status={box.status} />
-            </div>
-            <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs text-slate-600 dark:text-slate-300 pt-1">
-              <span>目的地：<strong>{box.destination || '未設定'}</strong></span>
-              <span>存放位置：<strong>{box.location || '未設定'}</strong></span>
-              <span>尺寸：<strong>{box.dimensions || '-'}</strong></span>
-              <span>承重：<strong>{box.capacity ? `${box.capacity} kg` : '-'}</strong></span>
-            </div>
-            {box.precautions && (
-              <p className="text-xs font-semibold text-rose-500 bg-rose-500/10 px-3 py-1.5 rounded-lg">
-                ⚠️ 注意事項：{box.precautions}
-              </p>
-            )}
-            <div className="flex flex-wrap items-center gap-2 pt-2">
-              <select
-                value={box.status}
-                onChange={(e) => onUpdateStatus(box, e.target.value)}
-                className="bf-input px-3 py-1.5 rounded-xl text-xs font-semibold"
-              >
-                {BOX_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    變更狀態：{s}
-                  </option>
-                ))}
-              </select>
-              <button
-                onClick={() => onPrintLabel(box)}
-                className="bf-btn-secondary px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1"
-              >
-                <QrCode className="w-3.5 h-3.5" /> 列印標籤
-              </button>
-              <button
-                onClick={() => onPrintList(box)}
-                className="bf-btn-secondary px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1"
-              >
-                <Printer className="w-3.5 h-3.5" /> 列印清單
-              </button>
-            </div>
-          </div>
-
-          <div className="flex flex-col items-center bg-white p-3 rounded-2xl shadow-sm shrink-0 self-center sm:self-start">
-            <QRCodeSVG value={box.boxCode} size={108} />
-            <span className="text-xs font-mono font-bold text-slate-800 mt-1.5">{box.boxCode}</span>
-          </div>
-        </div>
-
-        {/* 快速加入未裝箱物品 */}
-        <div className="flex flex-col sm:flex-row gap-2">
-          <select
-            value={selectedItemId}
-            onChange={(e) => setSelectedItemId(e.target.value)}
-            className="bf-input flex-1 px-3.5 py-2.5 rounded-xl text-sm"
-          >
-            <option value="">選擇尚未裝箱的物品加入此箱...</option>
-            {unpackedItems.map((it) => (
-              <option key={it.id} value={it.id}>
-                {it.name}（{it.category} / {it.quantity} {it.unit || '件'}）
-              </option>
-            ))}
-          </select>
-          <button
-            disabled={!selectedItemId}
-            onClick={async () => {
-              const target = unpackedItems.find((i) => i.id === selectedItemId);
-              if (target) {
-                await onPackItem(target, box.id);
-                setSelectedItemId('');
-              }
-            }}
-            className="bf-btn-primary px-4 py-2.5 rounded-xl text-sm font-bold disabled:opacity-40 whitespace-nowrap"
-          >
-            加入箱子
-          </button>
-        </div>
-
-        {/* 箱內物品清單 */}
-        <div>
-          <h4 className="text-sm font-bold mb-2.5 flex items-center justify-between">
-            <span>箱內物品清單（{boxItems.length} 項）</span>
-            <span className="text-xs font-normal text-slate-500">
-              總計 {boxItems.reduce((s, x) => s + (Number(x.quantity) || 1), 0)} 件
-            </span>
-          </h4>
-          {boxItems.length === 0 ? (
-            <p className="text-sm text-slate-500 text-center py-6 border border-dashed rounded-xl border-slate-300 dark:border-slate-700">
-              此箱目前沒有物品，可由上方下拉選單加入物品。
-            </p>
-          ) : (
-            <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
-              {boxItems.map((it) => (
-                <div
-                  key={it.id}
-                  className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-100/70 dark:bg-slate-800/60"
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="bf-btn-secondary px-3 py-1.5 rounded-lg disabled:opacity-40"
                 >
-                  <div className="min-w-0">
-                    <p className="font-bold text-sm truncate">
-                      {it.name} {it.isFragile ? '⚠️' : ''} {it.isValuable ? '💎' : ''}
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      {it.category} ｜ {it.quantity} {it.unit || '件'}
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => onUnpackItem(it)}
-                    className="px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-500 hover:bg-rose-500/10 transition shrink-0"
-                  >
-                    移出箱子
-                  </button>
-                </div>
-              ))}
+                  上一頁
+                </button>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="bf-btn-secondary px-3 py-1.5 rounded-lg disabled:opacity-40"
+                >
+                  下一頁
+                </button>
+              </div>
             </div>
           )}
         </div>
-      </div>
-    </Modal>
+      )}
+    </div>
   );
 }
 
 function BoxesView({
   boxes,
   items,
-  locations,
   globalSearch,
-  onOpenNewBox,
-  onEditBox,
-  onDeleteBox,
-  onViewBox,
+  onAdd,
+  onEdit,
+  onDelete,
+  onSelectBox,
   onUpdateBoxStatus,
+  onPrintLabel,
   onOpenScanner,
-  onPrintBoxLabel,
-  onPrintAllLabels,
 }) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-  const [destFilter, setDestFilter] = useState('');
+
+  const itemCountByBox = useMemo(() => {
+    const map = {};
+    items.forEach((it) => {
+      if (it.boxId) map[it.boxId] = (map[it.boxId] || 0) + 1;
+    });
+    return map;
+  }, [items]);
 
   const filtered = useMemo(() => {
-    const q = (search || globalSearch || '').trim().toLowerCase();
-    return boxes
-      .filter((b) => {
-        if (q) {
-          const hit =
-            b.boxCode?.toLowerCase().includes(q) ||
-            b.name?.toLowerCase().includes(q) ||
-            b.destination?.toLowerCase().includes(q) ||
-            b.location?.toLowerCase().includes(q) ||
-            b.precautions?.toLowerCase().includes(q);
-          if (!hit) return false;
-        }
-        if (statusFilter && b.status !== statusFilter) return false;
-        if (destFilter && b.destination !== destFilter) return false;
-        return true;
-      })
-      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-  }, [boxes, search, globalSearch, statusFilter, destFilter]);
+    const q = `${search} ${globalSearch}`.trim().toLowerCase();
+    return boxes.filter((b) => {
+      if (statusFilter && b.status !== statusFilter) return false;
+      if (q) {
+        const hay = `${b.code} ${b.name} ${b.type} ${b.destination || ''} ${b.location || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [boxes, search, globalSearch, statusFilter]);
 
   return (
     <div className="space-y-5">
-      <div className="bf-glass rounded-2xl p-4 space-y-3">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="搜尋箱號、箱子名稱、目的地或注意事項..."
-              className="bf-input w-full pl-10 pr-4 py-2.5 rounded-xl text-sm"
-            />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button onClick={onOpenScanner} className="bf-btn-secondary px-3.5 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5">
-              <QrCode className="w-4 h-4" /> 掃描箱號
-            </button>
-            {boxes.length > 0 && (
-              <button onClick={onPrintAllLabels} className="bf-btn-secondary px-3.5 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5">
-                <Printer className="w-4 h-4" /> 列印所有標籤
-              </button>
-            )}
-            <button onClick={onOpenNewBox} className="bf-btn-primary px-4 py-2.5 rounded-xl text-sm font-bold inline-flex items-center gap-1.5">
-              <Plus className="w-4 h-4" /> 新增箱子
-            </button>
-          </div>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-extrabold tracking-tight">箱子管理</h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400">共 {filtered.length} 個箱子</p>
         </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={onOpenScanner}
+            className="bf-btn-secondary px-3.5 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5"
+          >
+            <QrCode className="w-4 h-4" /> 掃描箱號
+          </button>
+          <button
+            type="button"
+            onClick={onAdd}
+            className="bf-btn-primary px-4 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5"
+          >
+            <Plus className="w-4 h-4" /> 建立新箱子
+          </button>
+        </div>
+      </div>
 
-        <div className="flex flex-wrap gap-2.5">
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="bf-input px-3 py-2 rounded-xl text-xs"
-          >
-            <option value="">全部箱子狀態</option>
-            {BOX_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-          <select
-            value={destFilter}
-            onChange={(e) => setDestFilter(e.target.value)}
-            className="bf-input px-3 py-2 rounded-xl text-xs"
-          >
-            <option value="">全部目的地</option>
-            {locations.map((l) => (
-              <option key={l.id || l.name} value={l.name}>
-                {l.name}
-              </option>
-            ))}
-          </select>
+      <div className="bf-glass rounded-2xl p-4 flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="搜尋箱號、箱子名稱、目的地..."
+            className="bf-input w-full pl-9 pr-3 py-2 rounded-xl text-sm"
+          />
         </div>
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="bf-input px-3.5 py-2 rounded-xl text-sm"
+        >
+          <option value="">全部箱子狀態</option>
+          {BOX_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </select>
       </div>
 
       {filtered.length === 0 ? (
         <EmptyState
           icon={Box}
           title="尚未建立任何箱子"
-          description="建立您的第一個搬家或收納箱，系統會自動產生專屬箱號與 QR Code 標籤。"
+          description="建立您的第一個箱子，系統將自動產生唯一箱號與可列印標籤。"
           actionLabel="建立第一個箱子"
-          onAction={onOpenNewBox}
+          onAction={onAdd}
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {filtered.map((box) => {
-            const boxItems = items.filter((i) => i.boxId === box.id);
+            const count = itemCountByBox[box.id] || 0;
             return (
-              <div
-                key={box.id}
-                className="bf-glass bf-card-hover rounded-2xl p-5 flex flex-col justify-between gap-4 border-t-4"
-                style={{ borderTopColor: box.color || '#6366f1' }}
-              >
+              <div key={box.id} className="bf-glass bf-card-hover rounded-2xl p-5 flex flex-col justify-between gap-4">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 space-y-1.5">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-sm font-black text-indigo-500">{box.boxCode}</span>
-                      <span className="text-[11px] px-2 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700/70">
-                        {box.type}
-                      </span>
+                      <span
+                        className="w-3 h-3 rounded-full shrink-0"
+                        style={{ backgroundColor: box.color || '#b45309' }}
+                      />
+                      <span className="font-mono text-sm font-extrabold tracking-wider">{box.code}</span>
+                      <span className="text-[11px] px-2 py-0.5 rounded-md bg-slate-500/10">{box.type}</span>
                     </div>
-                    <h3 className="text-base font-extrabold mt-1 truncate">{box.name}</h3>
-                    <div className="mt-2">
-                      <StatusBadge status={box.status} />
+                    <h3 className="text-base font-bold truncate">{box.name}</h3>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 space-y-0.5">
+                      <p>物品數量：{count} 件</p>
+                      <p>
+                        位置：{box.location || '未指定'} → 目的地：{box.destination || '未指定'}
+                      </p>
+                      <p>建立日期：{formatDate(box.createdAt)}</p>
                     </div>
                   </div>
-                  <div
-                    onClick={() => onViewBox(box)}
-                    className="bg-white p-1.5 rounded-xl shadow-sm cursor-pointer shrink-0"
-                    title="點擊查看箱子詳情"
-                  >
-                    <QRCodeSVG value={box.boxCode} size={64} />
+                  <BoxCodeVisualQR code={box.code} size={74} />
+                </div>
+
+                {box.caution && (
+                  <div className="text-xs px-3 py-2 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-300 font-medium">
+                    ⚠️ {box.caution}
                   </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 text-xs text-slate-600 dark:text-slate-300 bg-slate-100/70 dark:bg-slate-800/50 rounded-xl p-3">
-                  <span>箱內物品：<strong>{boxItems.length} 項</strong></span>
-                  <span>目的地：<strong>{box.destination || '-'}</strong></span>
-                  <span>存放位置：<strong>{box.location || '-'}</strong></span>
-                  <span>建立：<strong>{formatDate(box.createdAt)}</strong></span>
-                </div>
-
-                {box.precautions && (
-                  <p className="text-xs text-rose-500 font-medium truncate">⚠️ {box.precautions}</p>
                 )}
 
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
-                  <button
-                    onClick={() => onViewBox(box)}
-                    className="bf-btn-primary px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5"
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200/70 dark:border-slate-700/70">
+                  <select
+                    value={box.status}
+                    onChange={(e) => onUpdateBoxStatus(box, e.target.value)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold border-0 cursor-pointer ${getStatusBadgeClass(box.status)}`}
                   >
-                    <Eye className="w-3.5 h-3.5" /> 箱內清單
-                  </button>
+                    {BOX_STATUSES.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+
                   <div className="flex items-center gap-1">
-                    {box.status !== '已封箱' && box.status !== '已完成' && (
-                      <button
-                        onClick={() => onUpdateBoxStatus(box, '已封箱')}
-                        className="p-2 rounded-lg hover:bg-violet-500/15 text-slate-500 hover:text-violet-500 transition"
-                        title="標記為已封箱"
-                      >
-                        <Archive className="w-4 h-4" />
-                      </button>
-                    )}
                     <button
-                      onClick={() => onPrintBoxLabel(box)}
-                      className="p-2 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700/70 text-slate-500 hover:text-indigo-500 transition"
-                      title="列印箱號標籤"
+                      type="button"
+                      onClick={() => onSelectBox(box)}
+                      className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 hover:bg-amber-500/25"
+                    >
+                      箱內清單
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onPrintLabel(box)}
+                      className="p-1.5 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-700/60"
+                      title="列印標籤"
                     >
                       <Printer className="w-4 h-4" />
                     </button>
                     <button
-                      onClick={() => onEditBox(box)}
-                      className="p-2 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700/70 text-slate-500 hover:text-amber-500 transition"
+                      type="button"
+                      onClick={() => onEdit(box)}
+                      className="p-1.5 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-700/60 text-amber-600"
                       title="編輯"
                     >
-                      <Edit2 className="w-4 h-4" />
+                      <Edit3 className="w-4 h-4" />
                     </button>
                     <button
-                      onClick={() => onDeleteBox(box)}
-                      className="p-2 rounded-lg hover:bg-rose-500/15 text-slate-500 hover:text-rose-500 transition"
+                      type="button"
+                      onClick={() => onDelete(box)}
+                      className="p-1.5 rounded-lg hover:bg-rose-500/15 text-rose-500"
                       title="刪除"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -2826,200 +2488,302 @@ function BoxesView({
   );
 }
 
-/* ============================================================================
- * 11. 分類管理頁面
- * ========================================================================== */
-function CategoriesView({ categories, items, locations, onSaveCategory, onDeleteCategory, onSeedCategories }) {
+function CategoriesView({ categories, items, locations, onSaveCategory, onDeleteCategory, addToast }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({
-    name: '',
-    icon: '📦',
-    color: '#6366f1',
-    description: '',
-    defaultLocation: '',
-    notes: '',
-  });
-  const [deleteTarget, setDeleteTarget] = useState(null);
-  const [reassignTo, setReassignTo] = useState('');
+  const [form, setForm] = useState({ name: '', icon: '📦', color: '#b45309', description: '', defaultLocation: '' });
 
-  const openNew = () => {
-    setEditing(null);
-    setForm({ name: '', icon: '📦', color: '#6366f1', description: '', defaultLocation: '', notes: '' });
-    setModalOpen(true);
-  };
-
-  const openEdit = (cat) => {
+  const openModal = (cat = null) => {
     setEditing(cat);
-    setForm({
-      name: cat.name || '',
-      icon: cat.icon || '📦',
-      color: cat.color || '#6366f1',
-      description: cat.description || '',
-      defaultLocation: cat.defaultLocation || '',
-      notes: cat.notes || '',
-    });
+    if (cat) {
+      setForm({
+        name: cat.name || '',
+        icon: cat.icon || '📦',
+        color: cat.color || '#b45309',
+        description: cat.description || '',
+        defaultLocation: cat.defaultLocation || '',
+      });
+    } else {
+      setForm({ name: '', icon: '📦', color: '#b45309', description: '', defaultLocation: locations[0]?.name || '' });
+    }
     setModalOpen(true);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.name.trim()) return;
-    await onSaveCategory(
-      {
-        name: form.name.trim(),
-        icon: form.icon.trim() || '📦',
-        color: form.color,
-        description: form.description.trim(),
-        defaultLocation: form.defaultLocation,
-        notes: form.notes.trim(),
-      },
-      editing
-    );
-    setModalOpen(false);
+    const name = form.name.trim();
+    if (!name) {
+      addToast('請輸入分類名稱', 'error');
+      return;
+    }
+    const ok = await onSaveCategory({ ...form, name, description: form.description.trim() }, editing);
+    if (ok) setModalOpen(false);
   };
-
-  const affectedItemsCount = deleteTarget
-    ? items.filter((i) => i.category === deleteTarget.name).length
-    : 0;
 
   return (
     <div className="space-y-5">
-      <div className="bf-glass rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold">物品分類管理</h2>
-          <p className="text-xs text-slate-500">自訂分類圖示、色彩與預設存放位置</p>
+          <h2 className="text-2xl font-extrabold tracking-tight">分類管理</h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400">管理物品分類、代表圖示與預設位置</p>
         </div>
-        <div className="flex gap-2">
-          {categories.length === 0 && (
-            <button onClick={onSeedCategories} className="bf-btn-secondary px-4 py-2 rounded-xl text-xs font-bold">
-              匯入預設分類
-            </button>
-          )}
-          <button onClick={openNew} className="bf-btn-primary px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5">
-            <Plus className="w-4 h-4" /> 新增分類
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => openModal(null)}
+          className="bf-btn-primary px-4 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5"
+        >
+          <Plus className="w-4 h-4" /> 新增分類
+        </button>
       </div>
 
-      {categories.length === 0 ? (
-        <EmptyState
-          icon={Tags}
-          title="尚未建立分類"
-          description="您可以一鍵匯入系統預設分類，或自訂專屬分類。"
-          actionLabel="一鍵匯入預設分類"
-          onAction={onSeedCategories}
-        />
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {categories.map((cat) => {
-            const count = items.filter((i) => i.category === cat.name).length;
-            return (
-              <div key={cat.id} className="bf-glass bf-card-hover rounded-2xl p-5 flex flex-col justify-between gap-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div
-                      className="w-11 h-11 rounded-xl flex items-center justify-center text-xl shrink-0"
-                      style={{ backgroundColor: `${cat.color || '#6366f1'}22` }}
-                    >
-                      {cat.icon || '📦'}
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-base">{cat.name}</h3>
-                      <p className="text-xs text-slate-500">{count} 件物品</p>
-                    </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {categories.map((cat) => {
+          const count = items.filter((i) => i.category === cat.name).length;
+          return (
+            <div key={cat.id} className="bf-glass bf-card-hover rounded-2xl p-5 flex flex-col justify-between gap-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div
+                    className="w-11 h-11 rounded-2xl flex items-center justify-center text-xl shadow-sm"
+                    style={{ backgroundColor: `${cat.color || '#b45309'}22` }}
+                  >
+                    {cat.icon || '📦'}
                   </div>
-                  <div className="flex gap-1">
-                    <button onClick={() => openEdit(cat)} className="p-1.5 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700/70">
-                      <Edit2 className="w-4 h-4 text-slate-500" />
-                    </button>
-                    <button
-                      onClick={() => {
-                        setDeleteTarget(cat);
-                        const fallback = categories.find((c) => c.id !== cat.id)?.name || '其他';
-                        setReassignTo(fallback);
-                      }}
-                      className="p-1.5 rounded-lg hover:bg-rose-500/15"
-                    >
-                      <Trash2 className="w-4 h-4 text-rose-500" />
-                    </button>
+                  <div>
+                    <h3 className="font-bold text-base">{cat.name}</h3>
+                    <p className="text-xs text-slate-500">{count} 件物品</p>
                   </div>
                 </div>
-                {cat.description && <p className="text-xs text-slate-500 dark:text-slate-400">{cat.description}</p>}
-                <div className="flex items-center justify-between text-[11px] text-slate-500 pt-2 border-t border-slate-200/60 dark:border-slate-700/60">
-                  <span>預設位置：{cat.defaultLocation || '未設定'}</span>
-                  <span className="w-3 h-3 rounded-full" style={{ backgroundColor: cat.color || '#6366f1' }} />
-                </div>
+                <span className="w-3.5 h-3.5 rounded-full" style={{ backgroundColor: cat.color || '#b45309' }} />
               </div>
-            );
-          })}
-        </div>
-      )}
 
-      <Modal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={editing ? '編輯分類' : '新增分類'}
-        maxWidth="max-w-md"
-      >
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-4 gap-3">
-            <div className="col-span-3">
-              <label className="bf-label">分類名稱 *</label>
-              <input
-                type="text"
-                required
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
-              />
+              <p className="text-xs text-slate-500 dark:text-slate-400">{cat.description || '無分類說明'}</p>
+              {cat.defaultLocation && (
+                <p className="text-xs text-teal-600 dark:text-teal-400">預設位置：{cat.defaultLocation}</p>
+              )}
+
+              <div className="flex justify-end gap-1 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
+                <button
+                  type="button"
+                  onClick={() => openModal(cat)}
+                  className="p-2 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-700/60 text-amber-600"
+                >
+                  <Edit3 className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDeleteCategory(cat, count)}
+                  className="p-2 rounded-lg hover:bg-rose-500/15 text-rose-500"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
             </div>
-            <div>
-              <label className="bf-label">圖示</label>
-              <input
-                type="text"
-                value={form.icon}
-                onChange={(e) => setForm({ ...form, icon: e.target.value })}
-                className="bf-input w-full px-3 py-2.5 rounded-xl text-sm text-center"
-              />
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="bf-label">代表顏色</label>
-              <input
-                type="color"
-                value={form.color}
-                onChange={(e) => setForm({ ...form, color: e.target.value })}
-                className="w-full h-10 rounded-xl cursor-pointer bg-transparent"
-              />
-            </div>
-            <div>
-              <label className="bf-label">預設位置</label>
-              <select
-                value={form.defaultLocation}
-                onChange={(e) => setForm({ ...form, defaultLocation: e.target.value })}
-                className="bf-input w-full px-3 py-2.5 rounded-xl text-sm"
-              >
-                <option value="">（未設定）</option>
-                {locations.map((l) => (
-                  <option key={l.id || l.name} value={l.name}>
-                    {l.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <div>
-            <label className="bf-label">分類說明</label>
-            <textarea
-              rows={2}
-              value={form.description}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
+          );
+        })}
+      </div>
+
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? '編輯分類' : '新增分類'} size="sm">
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div className="space-y-1">
+            <label className="text-xs font-semibold">分類名稱 *</label>
+            <input
+              type="text"
+              value={form.name}
+              onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
               className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
             />
           </div>
-          <div className="flex justify-end gap-2">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="text-xs font-semibold">代表圖示 (Emoji)</label>
+              <input
+                type="text"
+                value={form.icon}
+                onChange={(e) => setForm((p) => ({ ...p, icon: e.target.value }))}
+                className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold">分類顏色</label>
+              <input
+                type="color"
+                value={form.color}
+                onChange={(e) => setForm((p) => ({ ...p, color: e.target.value }))}
+                className="h-10 w-full rounded-xl cursor-pointer"
+              />
+            </div>
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold">預設存放位置</label>
+            <select
+              value={form.defaultLocation}
+              onChange={(e) => setForm((p) => ({ ...p, defaultLocation: e.target.value }))}
+              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
+            >
+              <option value="">不指定</option>
+              {locations.map((l) => (
+                <option key={l.id || l.name} value={l.name}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold">說明</label>
+            <textarea
+              rows={2}
+              value={form.description}
+              onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
+              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setModalOpen(false)} className="bf-btn-secondary px-4 py-2 rounded-xl text-sm">
+              取消
+            </button>
+            <button type="submit" className="bf-btn-primary px-5 py-2 rounded-xl text-sm font-bold">
+              儲存
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
+
+function LocationsView({ locations, boxes, items, onSaveLocation, onDeleteLocation, addToast }) {
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [selectedLoc, setSelectedLoc] = useState(null);
+  const [form, setForm] = useState({ name: '', color: '#0f766e', description: '' });
+
+  const openModal = (loc = null) => {
+    setEditing(loc);
+    setForm(
+      loc
+        ? { name: loc.name || '', color: loc.color || '#0f766e', description: loc.description || '' }
+        : { name: '', color: '#0f766e', description: '' }
+    );
+    setModalOpen(true);
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const name = form.name.trim();
+    if (!name) {
+      addToast('請輸入位置名稱', 'error');
+      return;
+    }
+    const ok = await onSaveLocation({ ...form, name, description: form.description.trim() }, editing);
+    if (ok) setModalOpen(false);
+  };
+
+  const locBoxes = selectedLoc
+    ? boxes.filter((b) => b.location === selectedLoc.name || b.destination === selectedLoc.name)
+    : [];
+  const locItems = selectedLoc ? items.filter((i) => i.location === selectedLoc.name) : [];
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-extrabold tracking-tight">位置與目的地管理</h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400">查看各區域存放的箱子與物品</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => openModal(null)}
+          className="bf-btn-primary px-4 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5"
+        >
+          <Plus className="w-4 h-4" /> 新增位置
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {locations.map((loc) => {
+          const bCount = boxes.filter((b) => b.location === loc.name || b.destination === loc.name).length;
+          const iCount = items.filter((i) => i.location === loc.name).length;
+          return (
+            <div key={loc.id} className="bf-glass bf-card-hover rounded-2xl p-5 flex flex-col justify-between gap-3">
+              <div>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="w-3 h-3 rounded-full" style={{ backgroundColor: loc.color || '#0f766e' }} />
+                    <h3 className="font-bold text-base">{loc.name}</h3>
+                  </div>
+                  <MapPin className="w-4 h-4 text-slate-400" />
+                </div>
+                <p className="text-xs text-slate-500 mt-1.5">{loc.description || '無說明'}</p>
+                <div className="flex gap-3 mt-3 text-xs font-semibold">
+                  <span className="px-2 py-1 rounded-lg bg-teal-500/15 text-teal-700 dark:text-teal-300">
+                    {bCount} 箱
+                  </span>
+                  <span className="px-2 py-1 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                    {iCount} 件物品
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-center justify-between pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
+                <button
+                  type="button"
+                  onClick={() => setSelectedLoc(loc)}
+                  className="text-xs font-semibold text-amber-600 dark:text-amber-400 hover:underline"
+                >
+                  查看關聯項目
+                </button>
+                <div className="flex gap-1">
+                  <button
+                    type="button"
+                    onClick={() => openModal(loc)}
+                    className="p-1.5 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-700/60 text-amber-600"
+                  >
+                    <Edit3 className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDeleteLocation(loc)}
+                    className="p-1.5 rounded-lg hover:bg-rose-500/15 text-rose-500"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? '編輯位置' : '新增位置'} size="sm">
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div className="space-y-1">
+            <label className="text-xs font-semibold">位置名稱 *</label>
+            <input
+              type="text"
+              value={form.name}
+              onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold">標記顏色</label>
+            <input
+              type="color"
+              value={form.color}
+              onChange={(e) => setForm((p) => ({ ...p, color: e.target.value }))}
+              className="h-10 w-full rounded-xl cursor-pointer"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold">說明</label>
+            <textarea
+              rows={2}
+              value={form.description}
+              onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
+              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setModalOpen(false)} className="bf-btn-secondary px-4 py-2 rounded-xl text-sm">
               取消
             </button>
@@ -3030,81 +2794,69 @@ function CategoriesView({ categories, items, locations, onSaveCategory, onDelete
         </form>
       </Modal>
 
-      {/* 安全刪除分類（需移轉物品） */}
       <Modal
-        isOpen={Boolean(deleteTarget)}
-        onClose={() => setDeleteTarget(null)}
-        title="確認刪除分類"
-        maxWidth="max-w-md"
+        open={Boolean(selectedLoc)}
+        onClose={() => setSelectedLoc(null)}
+        title={`位置關聯清單：${selectedLoc?.name || ''}`}
       >
-        {deleteTarget && (
-          <div className="space-y-4">
-            <p className="text-sm">
-              確定要刪除分類「<strong>{deleteTarget.name}</strong>」嗎？
-            </p>
-            {affectedItemsCount > 0 && (
-              <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2">
-                <p className="text-xs font-bold text-amber-600 dark:text-amber-400">
-                  此分類目前有 {affectedItemsCount} 件物品使用中，刪除前必須將物品移轉至其他分類：
-                </p>
-                <select
-                  value={reassignTo}
-                  onChange={(e) => setReassignTo(e.target.value)}
-                  className="bf-input w-full px-3 py-2 rounded-xl text-sm"
-                >
-                  {categories
-                    .filter((c) => c.id !== deleteTarget.id)
-                    .map((c) => (
-                      <option key={c.id} value={c.name}>
-                        {c.icon} {c.name}
-                      </option>
-                    ))}
-                  <option value="其他">📦 其他</option>
-                </select>
+        <div className="space-y-4">
+          <div>
+            <h4 className="text-xs font-bold uppercase text-slate-500 mb-2">關聯箱子（{locBoxes.length}）</h4>
+            {locBoxes.length === 0 ? (
+              <p className="text-xs text-slate-400">無關聯箱子</p>
+            ) : (
+              <div className="space-y-1.5">
+                {locBoxes.map((b) => (
+                  <div key={b.id} className="p-2.5 rounded-xl bg-slate-500/5 flex justify-between text-sm">
+                    <span>
+                      <strong className="font-mono mr-2">{b.code}</strong>
+                      {b.name}
+                    </span>
+                    <span className="text-xs text-slate-500">{b.status}</span>
+                  </div>
+                ))}
               </div>
             )}
-            <div className="flex justify-end gap-2">
-              <button onClick={() => setDeleteTarget(null)} className="bf-btn-secondary px-4 py-2 rounded-xl text-sm">
-                取消
-              </button>
-              <button
-                onClick={async () => {
-                  await onDeleteCategory(deleteTarget, affectedItemsCount > 0 ? reassignTo : null);
-                  setDeleteTarget(null);
-                }}
-                className="px-4 py-2 rounded-xl text-sm font-bold bg-rose-500 text-white hover:bg-rose-600 transition"
-              >
-                確認刪除
-              </button>
-            </div>
           </div>
-        )}
+          <div>
+            <h4 className="text-xs font-bold uppercase text-slate-500 mb-2">關聯物品（{locItems.length}）</h4>
+            {locItems.length === 0 ? (
+              <p className="text-xs text-slate-400">無關聯物品</p>
+            ) : (
+              <div className="space-y-1.5">
+                {locItems.map((i) => (
+                  <div key={i.id} className="p-2.5 rounded-xl bg-slate-500/5 flex justify-between text-sm">
+                    <span>
+                      {i.name}（{i.quantity} {i.unit}）
+                    </span>
+                    <span className="text-xs text-slate-500">{i.status}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
       </Modal>
     </div>
   );
 }
 
-/* ============================================================================
- * 12. 裝箱進度管理頁面（含快速裝箱）
- * ========================================================================== */
-function PackingProgressView({ items, boxes, onPackItem, onUpdateBoxStatus }) {
+function PackingProgressView({ items, boxes, packingRecords, onPackItem, onUpdateBoxStatus }) {
   const [selectedItemId, setSelectedItemId] = useState('');
   const [selectedBoxId, setSelectedBoxId] = useState('');
   const [packing, setPacking] = useState(false);
 
   const unpackedItems = useMemo(() => items.filter((i) => !i.boxId), [items]);
-  const packedItems = useMemo(() => items.filter((i) => Boolean(i.boxId)), [items]);
-  const pct = items.length > 0 ? Math.round((packedItems.length / items.length) * 100) : 0;
+  const packedCount = items.length - unpackedItems.length;
+  const percent = items.length > 0 ? Math.round((packedCount / items.length) * 100) : 0;
 
   const handleQuickPack = async (e) => {
     e.preventDefault();
     if (!selectedItemId || !selectedBoxId || packing) return;
-    const item = unpackedItems.find((i) => i.id === selectedItemId);
-    if (!item) return;
     setPacking(true);
     try {
-      await onPackItem(item, selectedBoxId);
-      setSelectedItemId('');
+      const ok = await onPackItem(selectedItemId, selectedBoxId);
+      if (ok) setSelectedItemId('');
     } finally {
       setPacking(false);
     }
@@ -3112,568 +2864,305 @@ function PackingProgressView({ items, boxes, onPackItem, onUpdateBoxStatus }) {
 
   return (
     <div className="space-y-6">
-      {/* 整體進度條 */}
-      <div className="bf-glass rounded-2xl p-6 space-y-4">
+      <div>
+        <h2 className="text-2xl font-extrabold tracking-tight">裝箱與打包進度</h2>
+        <p className="text-sm text-slate-500 dark:text-slate-400">快速指派物品入箱並追蹤整體封箱與搬運狀態</p>
+      </div>
+
+      {/* 總進度條 */}
+      <div className="bf-glass rounded-2xl p-6 space-y-3">
         <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-extrabold">整體裝箱完成進度</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              已裝箱 {packedItems.length} 件 ／ 總計 {items.length} 件物品（尚餘 {unpackedItems.length} 件未裝箱）
-            </p>
-          </div>
-          <span className="text-3xl font-black text-indigo-500">{pct}%</span>
+          <span className="text-sm font-bold">整體物品裝箱完成度</span>
+          <span className="text-xl font-extrabold text-amber-600 dark:text-amber-400">{percent}%</span>
         </div>
         <div className="w-full h-3.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
           <div
-            className="h-full bf-gradient-bg transition-all duration-500 rounded-full"
-            style={{ width: `${pct}%` }}
+            className="h-full rounded-full bg-gradient-to-r from-amber-600 to-teal-500 transition-all duration-500"
+            style={{ width: `${percent}%` }}
           />
+        </div>
+        <div className="flex flex-wrap gap-4 text-xs text-slate-500">
+          <span>未裝箱：{unpackedItems.length} 件</span>
+          <span>已裝箱：{packedCount} 件</span>
+          <span>總箱數：{boxes.length} 箱</span>
+          <span>已封箱：{boxes.filter((b) => b.status === '已封箱').length} 箱</span>
+          <span>已完成：{boxes.filter((b) => b.status === '已完成').length} 箱</span>
         </div>
       </div>
 
-      {/* 快速裝箱操作區 */}
-      <div className="bf-glass rounded-2xl p-5">
-        <h3 className="text-base font-bold mb-3 flex items-center gap-2">
-          <Layers className="w-4 h-4 text-indigo-500" />
-          快速裝箱作業
-        </h3>
+      {/* 快速裝箱工作台 */}
+      <div className="bf-glass rounded-2xl p-5 space-y-4">
+        <h3 className="text-base font-bold">快速裝箱指派</h3>
         <form onSubmit={handleQuickPack} className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <select
             value={selectedItemId}
             onChange={(e) => setSelectedItemId(e.target.value)}
             className="bf-input px-3.5 py-2.5 rounded-xl text-sm"
           >
-            <option value="">1. 選擇尚未裝箱的物品（{unpackedItems.length}）</option>
+            <option value="">選擇尚未裝箱的物品（{unpackedItems.length}）</option>
             {unpackedItems.map((it) => (
               <option key={it.id} value={it.id}>
-                {it.name}（{it.category} / {it.quantity} {it.unit || '件'}）
+                {it.name}（{it.quantity} {it.unit}）
               </option>
             ))}
           </select>
+
           <select
             value={selectedBoxId}
             onChange={(e) => setSelectedBoxId(e.target.value)}
             className="bf-input px-3.5 py-2.5 rounded-xl text-sm"
           >
-            <option value="">2. 選擇要放入的目標箱子</option>
+            <option value="">選擇目標箱子</option>
             {boxes.map((b) => (
               <option key={b.id} value={b.id}>
-                {b.boxCode} － {b.name}（{b.status}）
+                [{b.code}] {b.name}（{b.status}）
               </option>
             ))}
           </select>
+
           <button
             type="submit"
             disabled={!selectedItemId || !selectedBoxId || packing}
-            className="bf-btn-primary px-5 py-2.5 rounded-xl text-sm font-bold disabled:opacity-40"
+            className="bf-btn-primary px-4 py-2.5 rounded-xl text-sm font-bold disabled:opacity-50"
           >
-            {packing ? '裝箱中...' : '確認放入箱子'}
+            {packing ? '同步中...' : '確認放入箱子'}
           </button>
         </form>
       </div>
 
-      {/* 各箱狀態流水線 */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {boxes.map((box) => {
-          const count = items.filter((i) => i.boxId === box.id).length;
-          return (
-            <div key={box.id} className="bf-glass rounded-2xl p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="font-mono text-xs font-bold text-indigo-500">{box.boxCode}</span>
-                  <h4 className="font-bold text-sm">{box.name}</h4>
-                </div>
-                <StatusBadge status={box.status} />
-              </div>
-              <p className="text-xs text-slate-500">
-                箱內物品：<strong>{count} 項</strong> ｜ 目的地：<strong>{box.destination || '未設定'}</strong>
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {['裝箱中', '已封箱', '待搬運', '搬運中', '已送達', '已完成'].map((st) => (
-                  <button
-                    key={st}
-                    onClick={() => onUpdateBoxStatus(box, st)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
-                      box.status === st
-                        ? 'bg-indigo-500 text-white'
-                        : 'bg-slate-200/70 dark:bg-slate-800 hover:bg-indigo-500/15'
-                    }`}
-                  >
-                    {st}
-                  </button>
-                ))}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-/* ============================================================================
- * 13. 位置與目的地管理頁面
- * ========================================================================== */
-function LocationsView({ locations, boxes, items, onSaveLocation, onDeleteLocation, onSeedLocations }) {
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({ name: '', color: '#10b981', description: '' });
-  const [inspectLoc, setInspectLoc] = useState(null);
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!form.name.trim()) return;
-    await onSaveLocation(
-      { name: form.name.trim(), color: form.color, description: form.description.trim() },
-      editing
-    );
-    setModalOpen(false);
-  };
-
-  return (
-    <div className="space-y-5">
-      <div className="bf-glass rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-bold">位置與目的地管理</h2>
-          <p className="text-xs text-slate-500">追蹤每個房間、倉庫與新住所的箱子及物品分布</p>
-        </div>
-        <div className="flex gap-2">
-          {locations.length === 0 && (
-            <button onClick={onSeedLocations} className="bf-btn-secondary px-4 py-2 rounded-xl text-xs font-bold">
-              匯入預設位置
-            </button>
-          )}
-          <button
-            onClick={() => {
-              setEditing(null);
-              setForm({ name: '', color: '#10b981', description: '' });
-              setModalOpen(true);
-            }}
-            className="bf-btn-primary px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5"
-          >
-            <Plus className="w-4 h-4" /> 新增位置
-          </button>
-        </div>
-      </div>
-
-      {locations.length === 0 ? (
-        <EmptyState
-          icon={MapPin}
-          title="尚未建立位置"
-          description="新增原住所、新住所或各房間位置，方便快速定位箱子。"
-          actionLabel="一鍵匯入預設位置"
-          onAction={onSeedLocations}
-        />
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {locations.map((loc) => {
-            const locBoxes = boxes.filter((b) => b.location === loc.name || b.destination === loc.name);
-            const locItems = items.filter((i) => i.location === loc.name);
-            return (
-              <div key={loc.id} className="bf-glass bf-card-hover rounded-2xl p-5 flex flex-col justify-between gap-3">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-3">
-                    <div
-                      className="w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0"
-                      style={{ backgroundColor: loc.color || '#10b981' }}
-                    >
-                      <MapPin className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-base">{loc.name}</h3>
-                      <p className="text-xs text-slate-500">
-                        {locBoxes.length} 個關聯箱子 ｜ {locItems.length} 件物品
-                      </p>
-                    </div>
+      {/* 各箱狀態快捷封箱列表 */}
+      <div className="bf-glass rounded-2xl p-5 space-y-3">
+        <h3 className="text-base font-bold">箱子封箱與搬運流水線</h3>
+        {boxes.length === 0 ? (
+          <p className="text-sm text-slate-400">尚未建立任何箱子</p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {boxes.map((b) => {
+              const count = items.filter((i) => i.boxId === b.id).length;
+              return (
+                <div key={b.id} className="p-3.5 rounded-xl border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-bold text-sm truncate">
+                      <span className="font-mono text-amber-600 dark:text-amber-400 mr-1.5">{b.code}</span>
+                      {b.name}
+                    </p>
+                    <p className="text-xs text-slate-500">箱內 {count} 件物品 · 目前：{b.status}</p>
                   </div>
-                  <div className="flex gap-1">
-                    <button
-                      onClick={() => {
-                        setEditing(loc);
-                        setForm({ name: loc.name, color: loc.color || '#10b981', description: loc.description || '' });
-                        setModalOpen(true);
-                      }}
-                      className="p-1.5 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700/70"
-                    >
-                      <Edit2 className="w-4 h-4 text-slate-500" />
-                    </button>
-                    <button
-                      onClick={() => onDeleteLocation(loc)}
-                      className="p-1.5 rounded-lg hover:bg-rose-500/15"
-                    >
-                      <Trash2 className="w-4 h-4 text-rose-500" />
-                    </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {b.status !== '已封箱' && b.status !== '已完成' && (
+                      <button
+                        type="button"
+                        onClick={() => onUpdateBoxStatus(b, '已封箱')}
+                        className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-violet-500/15 text-violet-700 dark:text-violet-300 hover:bg-violet-500/25"
+                      >
+                        標記封箱
+                      </button>
+                    )}
+                    {b.status !== '已完成' && (
+                      <button
+                        type="button"
+                        onClick={() => onUpdateBoxStatus(b, '已完成')}
+                        className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25"
+                      >
+                        完成
+                      </button>
+                    )}
                   </div>
                 </div>
-                {loc.description && <p className="text-xs text-slate-500">{loc.description}</p>}
-                <button
-                  onClick={() => setInspectLoc(loc)}
-                  className="bf-btn-secondary w-full py-2 rounded-xl text-xs font-semibold"
-                >
-                  查看此位置的箱子與物品
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      <Modal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={editing ? '編輯位置' : '新增位置'}
-        maxWidth="max-w-md"
-      >
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="bf-label">位置名稱 *</label>
-            <input
-              type="text"
-              required
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
-            />
-          </div>
-          <div>
-            <label className="bf-label">標示顏色</label>
-            <input
-              type="color"
-              value={form.color}
-              onChange={(e) => setForm({ ...form, color: e.target.value })}
-              className="w-full h-10 rounded-xl cursor-pointer bg-transparent"
-            />
-          </div>
-          <div>
-            <label className="bf-label">說明</label>
-            <textarea
-              rows={2}
-              value={form.description}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
-              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
-            />
-          </div>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setModalOpen(false)} className="bf-btn-secondary px-4 py-2 rounded-xl text-sm">
-              取消
-            </button>
-            <button type="submit" className="bf-btn-primary px-5 py-2 rounded-xl text-sm font-bold">
-              儲存
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-      <Modal
-        isOpen={Boolean(inspectLoc)}
-        onClose={() => setInspectLoc(null)}
-        title={`位置清單：${inspectLoc?.name || ''}`}
-        maxWidth="max-w-xl"
-      >
-        {inspectLoc && (
-          <div className="space-y-4">
-            <div>
-              <h4 className="text-xs font-bold uppercase text-slate-500 mb-2">關聯箱子</h4>
-              {boxes.filter((b) => b.location === inspectLoc.name || b.destination === inspectLoc.name).length === 0 ? (
-                <p className="text-xs text-slate-400">無關聯箱子</p>
-              ) : (
-                <div className="space-y-2">
-                  {boxes
-                    .filter((b) => b.location === inspectLoc.name || b.destination === inspectLoc.name)
-                    .map((b) => (
-                      <div key={b.id} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm">
-                        <span>
-                          <strong className="font-mono text-indigo-500 mr-2">{b.boxCode}</strong>
-                          {b.name}
-                        </span>
-                        <StatusBadge status={b.status} />
-                      </div>
-                    ))}
-                </div>
-              )}
-            </div>
-            <div>
-              <h4 className="text-xs font-bold uppercase text-slate-500 mb-2">存放物品</h4>
-              {items.filter((i) => i.location === inspectLoc.name).length === 0 ? (
-                <p className="text-xs text-slate-400">無存放物品</p>
-              ) : (
-                <div className="space-y-2 max-h-48 overflow-y-auto">
-                  {items
-                    .filter((i) => i.location === inspectLoc.name)
-                    .map((i) => (
-                      <div key={i.id} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm">
-                        <span>
-                          {i.name}（{i.quantity} {i.unit || '件'}）
-                        </span>
-                        <StatusBadge status={i.status} />
-                      </div>
-                    ))}
-                </div>
-              )}
-            </div>
+              );
+            })}
           </div>
         )}
-      </Modal>
+      </div>
+
+      {/* 打包異動紀錄 */}
+      <div className="bf-glass rounded-2xl p-5 space-y-3">
+        <h3 className="text-base font-bold">打包與搬運狀態紀錄</h3>
+        {packingRecords.length === 0 ? (
+          <p className="text-sm text-slate-400">尚無打包狀態異動紀錄</p>
+        ) : (
+          <div className="divide-y divide-slate-200/60 dark:divide-slate-700/60">
+            {packingRecords.slice(0, 12).map((rec) => (
+              <div key={rec.id} className="py-2.5 flex items-center justify-between gap-2 text-sm">
+                <div>
+                  <span className="font-semibold mr-2">{rec.title || rec.type}</span>
+                  <span className="text-xs text-slate-500">{rec.detail}</span>
+                </div>
+                <span className="text-xs text-slate-400 shrink-0">{formatDateTime(rec.createdAt)}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
-/* ============================================================================
- * 14. 打包行事曆頁面
- * ========================================================================== */
-function CalendarView({ items, boxes, packingRecords, onAddCustomEvent }) {
-  const [currentMonth, setCurrentMonth] = useState(() => {
+function CalendarView({ items, boxes, packingRecords, onAddEvent }) {
+  const [cursor, setCursor] = useState(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
-  const [selectedDate, setSelectedDate] = useState(formatDate(Date.now()));
-  const [eventModal, setEventModal] = useState(false);
-  const [eventForm, setEventForm] = useState({ title: '', type: '搬運活動', date: formatDate(Date.now()), notes: '' });
+  const [selectedDate, setSelectedDate] = useState(() => formatDate(Date.now()));
+  const [eventTitle, setEventTitle] = useState('');
+  const [eventType, setEventType] = useState('搬運日期');
+
+  const year = cursor.getFullYear();
+  const month = cursor.getMonth();
+  const firstDayOfWeek = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
 
   const eventsByDate = useMemo(() => {
     const map = {};
-    const pushEvent = (dateStr, ev) => {
+    const push = (dateStr, ev) => {
       if (!dateStr || dateStr === '-') return;
       if (!map[dateStr]) map[dateStr] = [];
       map[dateStr].push(ev);
     };
-
-    items.forEach((it) => {
-      pushEvent(formatDate(it.createdAt), {
-        id: `it-${it.id}`,
-        title: `新增物品：${it.name}`,
-        color: '#3b82f6',
-        type: '物品新增',
-      });
-    });
-
-    boxes.forEach((b) => {
-      pushEvent(formatDate(b.createdAt), {
-        id: `bx-${b.id}`,
-        title: `建立箱子：${b.boxCode} (${b.name})`,
-        color: '#8b5cf6',
-        type: '箱子建立',
-      });
-    });
-
-    packingRecords.forEach((rec) => {
-      pushEvent(rec.eventDate || formatDate(rec.createdAt), {
-        id: `pr-${rec.id}`,
-        title: rec.title || `${rec.type}：${rec.detail || ''}`,
-        color: rec.type === '搬運活動' ? '#f97316' : '#10b981',
-        type: rec.type || '打包紀錄',
-      });
-    });
-
+    items.forEach((it) => push(formatDate(it.createdAt), { type: '物品新增', label: it.name, color: '#b45309' }));
+    boxes.forEach((b) => push(formatDate(b.updatedAt || b.createdAt), { type: `箱子(${b.status})`, label: `${b.code} ${b.name}`, color: '#0f766e' }));
+    packingRecords.forEach((r) =>
+      push(r.eventDate || formatDate(r.createdAt), { type: r.type || '打包活動', label: r.title || r.detail, color: '#6366f1' })
+    );
     return map;
   }, [items, boxes, packingRecords]);
 
-  const year = currentMonth.getFullYear();
-  const month = currentMonth.getMonth();
-  const firstDayOfWeek = new Date(year, month, 1).getDay();
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const handleAddCustomEvent = async (e) => {
+    e.preventDefault();
+    if (!eventTitle.trim()) return;
+    const ok = await onAddEvent({
+      type: eventType,
+      title: eventTitle.trim(),
+      detail: `${selectedDate} · ${eventType}`,
+      eventDate: selectedDate,
+    });
+    if (ok) setEventTitle('');
+  };
 
-  const calendarCells = [];
-  for (let i = 0; i < firstDayOfWeek; i++) calendarCells.push(null);
-  for (let d = 1; d <= daysInMonth; d++) {
-    const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    calendarCells.push({ day: d, dateStr });
-  }
-
-  const dayEvents = eventsByDate[selectedDate] || [];
+  const selectedEvents = eventsByDate[selectedDate] || [];
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <div className="lg:col-span-2 bf-glass rounded-2xl p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-extrabold">
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-extrabold tracking-tight">打包行事曆</h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400">檢視每日打包進度並排程搬運里程碑</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setCursor(new Date(year, month - 1, 1))}
+            className="bf-btn-secondary p-2 rounded-xl"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          <span className="font-bold text-sm min-w-[110px] text-center">
             {year} 年 {month + 1} 月
-          </h2>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setCurrentMonth(new Date(year, month - 1, 1))}
-              className="bf-btn-secondary p-2 rounded-xl"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => {
-                const now = new Date();
-                setCurrentMonth(new Date(now.getFullYear(), now.getMonth(), 1));
-                setSelectedDate(formatDate(now.getTime()));
-              }}
-              className="bf-btn-secondary px-3 py-1.5 rounded-xl text-xs font-bold"
-            >
-              今天
-            </button>
-            <button
-              onClick={() => setCurrentMonth(new Date(year, month + 1, 1))}
-              className="bf-btn-secondary p-2 rounded-xl"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
+          </span>
+          <button
+            type="button"
+            onClick={() => setCursor(new Date(year, month + 1, 1))}
+            className="bf-btn-secondary p-2 rounded-xl"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div className="lg:col-span-2 bf-glass rounded-2xl p-4">
+          <div className="grid grid-cols-7 text-center text-xs font-bold text-slate-500 pb-2">
+            {['日', '一', '二', '三', '四', '五', '六'].map((d) => (
+              <div key={d}>{d}</div>
+            ))}
           </div>
-        </div>
-
-        <div className="grid grid-cols-7 gap-1.5 text-center text-xs font-bold text-slate-500">
-          {['日', '一', '二', '三', '四', '五', '六'].map((w) => (
-            <div key={w} className="py-1.5">
-              {w}
-            </div>
-          ))}
-        </div>
-
-        <div className="grid grid-cols-7 gap-1.5">
-          {calendarCells.map((cell, idx) => {
-            if (!cell) return <div key={idx} className="h-16 sm:h-20" />;
-            const evs = eventsByDate[cell.dateStr] || [];
-            const isSelected = cell.dateStr === selectedDate;
-            const isToday = cell.dateStr === formatDate(Date.now());
-            return (
-              <button
-                key={cell.dateStr}
-                onClick={() => setSelectedDate(cell.dateStr)}
-                className={`h-16 sm:h-20 p-1.5 rounded-xl border text-left flex flex-col justify-between transition ${
-                  isSelected
-                    ? 'border-indigo-500 bg-indigo-500/15'
-                    : 'border-slate-200/70 dark:border-slate-700/70 hover:bg-slate-100 dark:hover:bg-slate-800/60'
-                }`}
-              >
-                <span
-                  className={`text-xs font-bold inline-flex items-center justify-center w-6 h-6 rounded-full ${
-                    isToday ? 'bg-indigo-500 text-white' : ''
+          <div className="grid grid-cols-7 gap-1.5">
+            {Array.from({ length: firstDayOfWeek }).map((_, i) => (
+              <div key={`empty-${i}`} className="h-16 sm:h-20 rounded-xl" />
+            ))}
+            {Array.from({ length: daysInMonth }).map((_, idx) => {
+              const day = idx + 1;
+              const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+              const evs = eventsByDate[dateStr] || [];
+              const isSelected = selectedDate === dateStr;
+              return (
+                <button
+                  key={dateStr}
+                  type="button"
+                  onClick={() => setSelectedDate(dateStr)}
+                  className={`h-16 sm:h-20 p-1.5 rounded-xl border text-left flex flex-col justify-between transition ${
+                    isSelected
+                      ? 'border-amber-600 bg-amber-500/15'
+                      : 'border-slate-200/60 dark:border-slate-700/60 hover:bg-slate-500/5'
                   }`}
                 >
-                  {cell.day}
-                </span>
-                <div className="flex flex-wrap gap-1">
-                  {evs.slice(0, 4).map((ev) => (
-                    <span
-                      key={ev.id}
-                      className="w-2 h-2 rounded-full"
-                      style={{ backgroundColor: ev.color }}
-                    />
-                  ))}
-                  {evs.length > 4 && <span className="text-[10px] text-slate-400">+{evs.length - 4}</span>}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* 當日事件詳情 */}
-      <div className="bf-glass rounded-2xl p-5 flex flex-col justify-between gap-4">
-        <div>
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <p className="text-xs text-slate-500">選取日期</p>
-              <h3 className="text-lg font-extrabold">{selectedDate}</h3>
-            </div>
-            <button
-              onClick={() => {
-                setEventForm({ title: '', type: '搬運活動', date: selectedDate, notes: '' });
-                setEventModal(true);
-              }}
-              className="bf-btn-primary px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1"
-            >
-              <Plus className="w-3.5 h-3.5" /> 新增日程
-            </button>
+                  <span className="text-xs font-bold">{day}</span>
+                  <div className="flex flex-wrap gap-1">
+                    {evs.slice(0, 4).map((ev, i) => (
+                      <span key={i} className="w-2 h-2 rounded-full" style={{ backgroundColor: ev.color }} />
+                    ))}
+                    {evs.length > 4 && <span className="text-[10px] text-slate-400">+{evs.length - 4}</span>}
+                  </div>
+                </button>
+              );
+            })}
           </div>
-
-          {dayEvents.length === 0 ? (
-            <p className="text-sm text-slate-500 text-center py-10">此日期尚無打包或搬運事件</p>
-          ) : (
-            <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
-              {dayEvents.map((ev) => (
-                <div
-                  key={ev.id}
-                  className="p-3 rounded-xl bg-slate-100/80 dark:bg-slate-800/60 border-l-4"
-                  style={{ borderLeftColor: ev.color }}
-                >
-                  <span className="text-[10px] font-bold uppercase opacity-70">{ev.type}</span>
-                  <p className="text-sm font-semibold mt-0.5">{ev.title}</p>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
-      </div>
 
-      <Modal
-        isOpen={eventModal}
-        onClose={() => setEventModal(false)}
-        title="新增打包／搬運日程"
-        maxWidth="max-w-md"
-      >
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (!eventForm.title.trim()) return;
-            await onAddCustomEvent({
-              title: eventForm.title.trim(),
-              type: eventForm.type,
-              eventDate: eventForm.date,
-              notes: eventForm.notes.trim(),
-            });
-            setEventModal(false);
-          }}
-          className="space-y-4"
-        >
+        <div className="bf-glass rounded-2xl p-5 space-y-4">
           <div>
-            <label className="bf-label">事件標題 *</label>
-            <input
-              type="text"
-              required
-              value={eventForm.title}
-              onChange={(e) => setEventForm({ ...eventForm, title: e.target.value })}
-              placeholder="例如：搬家公司到府搬運、新家點交拆箱"
-              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
-            />
+            <h3 className="font-bold text-base">{selectedDate} 事件清單</h3>
+            <p className="text-xs text-slate-500">共 {selectedEvents.length} 筆紀錄</p>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="bf-label">類型</label>
-              <select
-                value={eventForm.type}
-                onChange={(e) => setEventForm({ ...eventForm, type: e.target.value })}
-                className="bf-input w-full px-3 py-2.5 rounded-xl text-sm"
-              >
-                <option value="搬運活動">搬運活動</option>
-                <option value="打包計畫">打包計畫</option>
-                <option value="封箱截止">封箱截止</option>
-                <option value="預計抵達">預計抵達</option>
-                <option value="拆箱作業">拆箱作業</option>
-              </select>
-            </div>
-            <div>
-              <label className="bf-label">日期</label>
+
+          <form onSubmit={handleAddCustomEvent} className="space-y-2 pb-3 border-b border-slate-200/70 dark:border-slate-700/70">
+            <select
+              value={eventType}
+              onChange={(e) => setEventType(e.target.value)}
+              className="bf-input w-full px-3 py-2 rounded-xl text-xs"
+            >
+              {['開始整理', '打包日期', '封箱日期', '搬運日期', '預計抵達', '拆箱日期', '其他活動'].map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+            <div className="flex gap-2">
               <input
-                type="date"
-                value={eventForm.date}
-                onChange={(e) => setEventForm({ ...eventForm, date: e.target.value })}
-                className="bf-input w-full px-3 py-2.5 rounded-xl text-sm"
+                type="text"
+                value={eventTitle}
+                onChange={(e) => setEventTitle(e.target.value)}
+                placeholder="新增當日活動備忘..."
+                className="bf-input flex-1 px-3 py-2 rounded-xl text-xs"
               />
+              <button type="submit" className="bf-btn-primary px-3 py-2 rounded-xl text-xs font-bold">
+                新增
+              </button>
             </div>
+          </form>
+
+          <div className="space-y-2 max-h-72 overflow-y-auto">
+            {selectedEvents.length === 0 ? (
+              <p className="text-xs text-slate-400 text-center py-6">當日尚無打包或搬運紀錄</p>
+            ) : (
+              selectedEvents.map((ev, idx) => (
+                <div key={idx} className="p-2.5 rounded-xl bg-slate-500/5 flex items-center gap-2.5 text-xs">
+                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: ev.color }} />
+                  <div className="min-w-0">
+                    <p className="font-bold">{ev.type}</p>
+                    <p className="text-slate-500 truncate">{ev.label}</p>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setEventModal(false)} className="bf-btn-secondary px-4 py-2 rounded-xl text-sm">
-              取消
-            </button>
-            <button type="submit" className="bf-btn-primary px-5 py-2 rounded-xl text-sm font-bold">
-              儲存日程
-            </button>
-          </div>
-        </form>
-      </Modal>
+        </div>
+      </div>
     </div>
   );
 }
 
-/* ============================================================================
- * 15. 統計報表與匯出頁面
- * ========================================================================== */
-function ReportsView({ items, boxes, categories, locations, darkMode, onPrintPackingPDF, onPrintAllLabels, addToast }) {
+function ReportsView({ items, boxes, categories, addToast, onPrintPackingPDF, onPrintAllLabels }) {
   const boxMap = useMemo(() => {
     const m = {};
     boxes.forEach((b) => {
@@ -3682,53 +3171,44 @@ function ReportsView({ items, boxes, categories, locations, darkMode, onPrintPac
     return m;
   }, [boxes]);
 
-  const locationData = useMemo(() => {
-    const counts = {};
-    boxes.forEach((b) => {
-      const loc = b.destination || b.location || '未指定';
-      counts[loc] = (counts[loc] || 0) + 1;
-    });
-    return Object.entries(counts).map(([name, 箱子數]) => ({ name, 箱子數 }));
-  }, [boxes]);
-
-  const handleExportItemsCSV = () => {
+  const handleExportItemsExcel = () => {
+    const rows = items.map((it) => [
+      it.name,
+      it.category || '其他',
+      `${it.quantity} ${it.unit || '件'}`,
+      boxMap[it.boxId]?.code || '未裝箱',
+      it.location || '',
+      it.status,
+      it.isFragile ? '是' : '否',
+      it.isValuable ? '是' : '否',
+      it.notes || '',
+    ]);
     exportCSV(
-      'BoxFlow_物品清單',
-      ['物品名稱', '分類', '數量', '單位', '所屬箱號', '存放位置', '打包狀態', '重要程度', '易碎', '貴重', '備註'],
-      items.map((it) => [
-        it.name,
-        it.category,
-        it.quantity,
-        it.unit || '件',
-        boxMap[it.boxId]?.boxCode || '未裝箱',
-        it.location || '',
-        it.status,
-        it.importance || '一般',
-        it.isFragile ? '是' : '否',
-        it.isValuable ? '是' : '否',
-        it.notes || '',
-      ])
+      'BoxFlow_完整物品清單',
+      ['物品名稱', '分類', '數量', '所屬箱號', '存放位置', '打包狀態', '易碎', '貴重', '備註'],
+      rows
     );
-    addToast('已匯出完整物品清單（Excel 相容 CSV）', 'success');
+    addToast('已匯出完整物品清單 Excel (CSV)', 'success');
   };
 
-  const handleExportBoxesCSV = () => {
+  const handleExportBoxesExcel = () => {
+    const rows = boxes.map((b) => [
+      b.code,
+      b.name,
+      b.type,
+      items.filter((i) => i.boxId === b.id).length,
+      b.location || '',
+      b.destination || '',
+      b.status,
+      b.caution || '',
+      formatDate(b.createdAt),
+    ]);
     exportCSV(
       'BoxFlow_箱子清單',
-      ['箱號', '箱子名稱', '類型', '箱內物品項數', '目的地', '存放位置', '狀態', '注意事項', '建立日期'],
-      boxes.map((b) => [
-        b.boxCode,
-        b.name,
-        b.type,
-        items.filter((i) => i.boxId === b.id).length,
-        b.destination || '',
-        b.location || '',
-        b.status,
-        b.precautions || '',
-        formatDate(b.createdAt),
-      ])
+      ['箱號', '箱子名稱', '類型', '物品數', '存放位置', '目的地', '狀態', '注意事項', '建立日期'],
+      rows
     );
-    addToast('已匯出箱子清單（Excel 相容 CSV）', 'success');
+    addToast('已匯出箱子清單 Excel (CSV)', 'success');
   };
 
   const handleExportCategoryReport = () => {
@@ -3747,117 +3227,180 @@ function ReportsView({ items, boxes, categories, locations, darkMode, onPrintPac
     addToast('已匯出分類統計報表', 'success');
   };
 
-  const axisColor = darkMode ? '#94a3b8' : '#64748b';
-  const gridColor = darkMode ? '#334155' : '#e2e8f0';
+  const handleExportProgressReport = () => {
+    const packedItems = items.filter((i) => Boolean(i.boxId)).length;
+    const unpackedItems = items.length - packedItems;
+    const sealedBoxes = boxes.filter((b) =>
+      ['已封箱', '待搬運', '搬運中', '已送達', '已拆箱', '已完成'].includes(b.status)
+    ).length;
+    const rate = items.length > 0 ? `${Math.round((packedItems / items.length) * 100)}%` : '0%';
+    exportCSV(
+      'BoxFlow_打包進度報表',
+      ['統計指標', '數值', '說明'],
+      [
+        ['總物品數量', items.length, '全部建立之物品'],
+        ['已裝箱物品數', packedItems, '已指派至箱子'],
+        ['尚未打包物品數', unpackedItems, '尚未裝箱'],
+        ['總箱子數量', boxes.length, '全部建立之箱子'],
+        ['已封箱箱子數', sealedBoxes, '已封箱及後續階段'],
+        ['整體打包完成率', rate, `統計時間：${formatDateTime(Date.now())}`],
+      ]
+    );
+    addToast('已匯出打包進度報表', 'success');
+  };
 
   return (
     <div className="space-y-6">
-      <div className="bf-glass rounded-2xl p-5">
-        <h2 className="text-lg font-extrabold mb-1">匯出與列印中心</h2>
-        <p className="text-xs text-slate-500 mb-4">支援 Excel（UTF-8 CSV）、A4 裝箱清單 PDF 及箱號 QR Code 標籤列印</p>
+      <div>
+        <h2 className="text-2xl font-extrabold tracking-tight">統計報表與匯出中心</h2>
+        <p className="text-sm text-slate-500 dark:text-slate-400">一鍵匯出 Excel 清單、A4 裝箱清單 PDF 與箱號標籤</p>
+      </div>
+
+      <div className="bf-glass rounded-2xl p-5 space-y-4">
+        <h3 className="text-base font-bold">Excel / CSV 與列印工具</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          <button onClick={handleExportItemsCSV} className="bf-btn-secondary p-4 rounded-xl text-left flex items-center gap-3 hover:border-indigo-500 transition">
-            <Download className="w-5 h-5 text-emerald-500 shrink-0" />
+          <button
+            type="button"
+            onClick={handleExportItemsExcel}
+            className="bf-btn-secondary p-4 rounded-xl text-left flex items-center gap-3 hover:border-amber-500 transition"
+          >
+            <FileSpreadsheet className="w-5 h-5 text-emerald-600 shrink-0" />
             <div>
-              <p className="text-sm font-bold">匯出完整物品清單 (Excel)</p>
-              <p className="text-xs text-slate-500">共 {items.length} 筆物品資料</p>
+              <p className="text-sm font-bold">匯出完整物品清單 Excel</p>
+              <p className="text-xs text-slate-500">含分類、箱號、狀態與備註</p>
             </div>
           </button>
-          <button onClick={handleExportBoxesCSV} className="bf-btn-secondary p-4 rounded-xl text-left flex items-center gap-3 hover:border-indigo-500 transition">
-            <Download className="w-5 h-5 text-blue-500 shrink-0" />
+
+          <button
+            type="button"
+            onClick={handleExportBoxesExcel}
+            className="bf-btn-secondary p-4 rounded-xl text-left flex items-center gap-3 hover:border-amber-500 transition"
+          >
+            <Download className="w-5 h-5 text-teal-600 shrink-0" />
             <div>
-              <p className="text-sm font-bold">匯出箱子清單 (Excel)</p>
-              <p className="text-xs text-slate-500">共 {boxes.length} 個箱子</p>
+              <p className="text-sm font-bold">匯出箱子清單 Excel</p>
+              <p className="text-xs text-slate-500">含箱號、目的地與注意事項</p>
             </div>
           </button>
-          <button onClick={handleExportCategoryReport} className="bf-btn-secondary p-4 rounded-xl text-left flex items-center gap-3 hover:border-indigo-500 transition">
-            <FileText className="w-5 h-5 text-amber-500 shrink-0" />
+
+          <button
+            type="button"
+            onClick={handleExportCategoryReport}
+            className="bf-btn-secondary p-4 rounded-xl text-left flex items-center gap-3 hover:border-amber-500 transition"
+          >
+            <FileText className="w-5 h-5 text-amber-600 shrink-0" />
             <div>
               <p className="text-sm font-bold">匯出分類統計報表</p>
               <p className="text-xs text-slate-500">各分類裝箱進度統計</p>
             </div>
           </button>
-          <button onClick={onPrintPackingPDF} className="bf-btn-secondary p-4 rounded-xl text-left flex items-center gap-3 hover:border-indigo-500 transition">
-            <Printer className="w-5 h-5 text-violet-500 shrink-0" />
+
+          <button
+            type="button"
+            onClick={handleExportProgressReport}
+            className="bf-btn-secondary p-4 rounded-xl text-left flex items-center gap-3 hover:border-amber-500 transition"
+          >
+            <TrendingUp className="w-5 h-5 text-sky-600 shrink-0" />
             <div>
-              <p className="text-sm font-bold">匯出裝箱清單 (A4 PDF)</p>
-              <p className="text-xs text-slate-500">依箱號分頁含 QR Code</p>
+              <p className="text-sm font-bold">匯出打包進度報表</p>
+              <p className="text-xs text-slate-500">整體完成率與箱數摘要</p>
             </div>
           </button>
-          <button onClick={onPrintAllLabels} className="bf-btn-secondary p-4 rounded-xl text-left flex items-center gap-3 hover:border-indigo-500 transition">
+
+          <button
+            type="button"
+            onClick={onPrintPackingPDF}
+            className="bf-btn-secondary p-4 rounded-xl text-left flex items-center gap-3 hover:border-amber-500 transition"
+          >
+            <Printer className="w-5 h-5 text-indigo-600 shrink-0" />
+            <div>
+              <p className="text-sm font-bold">匯出 / 列印裝箱清單 PDF</p>
+              <p className="text-xs text-slate-500">依箱號分頁 A4 排版</p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={onPrintAllLabels}
+            className="bf-btn-secondary p-4 rounded-xl text-left flex items-center gap-3 hover:border-amber-500 transition"
+          >
             <QrCode className="w-5 h-5 text-rose-500 shrink-0" />
             <div>
               <p className="text-sm font-bold">列印所有箱號標籤</p>
-              <p className="text-xs text-slate-500">可直接剪貼於實體紙箱</p>
+              <p className="text-xs text-slate-500">A4 標籤貼紙格式</p>
             </div>
           </button>
         </div>
       </div>
 
-      {/* 位置分布圖 */}
-      <div className="bf-glass rounded-2xl p-5">
-        <h3 className="text-base font-bold mb-4 flex items-center gap-2">
-          <MapPin className="w-4 h-4 text-emerald-500" />
-          各位置／目的地箱子分布
-        </h3>
-        {locationData.length === 0 ? (
-          <p className="text-sm text-slate-500 text-center py-12">尚無箱子位置資料</p>
-        ) : (
-          <div className="h-72 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={locationData}>
-                <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
-                <XAxis dataKey="name" stroke={axisColor} fontSize={12} />
-                <YAxis stroke={axisColor} fontSize={12} allowDecimals={false} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: darkMode ? '#1e293b' : '#ffffff',
-                    borderColor: gridColor,
-                    borderRadius: '12px',
-                  }}
-                />
-                <Bar dataKey="箱子數" fill="#10b981" radius={[8, 8, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        )}
+      {/* 分類統計總表 */}
+      <div className="bf-glass rounded-2xl p-5 overflow-x-auto">
+        <h3 className="text-base font-bold mb-3">各分類裝箱統計表</h3>
+        <table className="w-full text-left text-sm min-w-[500px]">
+          <thead>
+            <tr className="border-b border-slate-200/70 dark:border-slate-700/70 text-xs text-slate-500">
+              <th className="py-2.5 px-3">分類</th>
+              <th className="py-2.5 px-3">物品總數</th>
+              <th className="py-2.5 px-3">已裝箱</th>
+              <th className="py-2.5 px-3">未裝箱</th>
+              <th className="py-2.5 px-3">裝箱率</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200/60 dark:divide-slate-700/60">
+            {categories.map((c) => {
+              const catItems = items.filter((i) => i.category === c.name);
+              const packed = catItems.filter((i) => Boolean(i.boxId)).length;
+              const rate = catItems.length > 0 ? Math.round((packed / catItems.length) * 100) : 0;
+              return (
+                <tr key={c.id || c.name}>
+                  <td className="py-2.5 px-3 font-semibold">
+                    {c.icon} {c.name}
+                  </td>
+                  <td className="py-2.5 px-3">{catItems.length}</td>
+                  <td className="py-2.5 px-3 text-emerald-600 font-semibold">{packed}</td>
+                  <td className="py-2.5 px-3 text-amber-600">{catItems.length - packed}</td>
+                  <td className="py-2.5 px-3 font-bold">{rate}%</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
     </div>
   );
 }
 
-/* ============================================================================
- * 16. 系統設定頁面
- * ========================================================================== */
 function SettingsView({
   settings,
+  darkMode,
+  onToggleDark,
   onSaveSettings,
   onChangePassword,
-  darkMode,
-  toggleDarkMode,
   isOnline,
-  user,
+  fbUser,
+  permissionError,
   addToast,
 }) {
   const [form, setForm] = useState({
     systemName: settings.systemName || '箱序 BoxFlow',
     logoUrl: settings.logoUrl || '',
-    themeId: settings.themeId || 'indigo',
+    themeId: settings.themeId || 'retro',
     boxCodePrefix: settings.boxCodePrefix || 'BF',
   });
-  const [pwdForm, setPwdForm] = useState({ current: '', next: '', confirm: '' });
+  const [pwdForm, setPwdForm] = useState({ oldPwd: '', newPwd: '', confirmPwd: '' });
   const [saving, setSaving] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     setForm({
       systemName: settings.systemName || '箱序 BoxFlow',
       logoUrl: settings.logoUrl || '',
-      themeId: settings.themeId || 'indigo',
+      themeId: settings.themeId || 'retro',
       boxCodePrefix: settings.boxCodePrefix || 'BF',
     });
   }, [settings]);
 
-  const handleSaveGeneral = async (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     setSaving(true);
     try {
@@ -3874,201 +3417,198 @@ function SettingsView({
 
   const handlePwdSubmit = async (e) => {
     e.preventDefault();
-    if (!pwdForm.next.trim() || pwdForm.next.trim().length < 4) {
-      addToast('新密碼長度至少需 4 碼', 'warning');
+    if (!pwdForm.newPwd.trim() || pwdForm.newPwd.trim().length < 4) {
+      addToast('新密碼長度至少需 4 碼', 'error');
       return;
     }
-    if (pwdForm.next.trim() !== pwdForm.confirm.trim()) {
+    if (pwdForm.newPwd !== pwdForm.confirmPwd) {
       addToast('兩次輸入的新密碼不一致', 'error');
       return;
     }
-    const ok = await onChangePassword(pwdForm.current.trim(), pwdForm.next.trim());
-    if (ok) {
-      setPwdForm({ current: '', next: '', confirm: '' });
-    }
+    const ok = await onChangePassword(pwdForm.oldPwd.trim(), pwdForm.newPwd.trim());
+    if (ok) setPwdForm({ oldPwd: '', newPwd: '', confirmPwd: '' });
   };
 
-  const recommendedRules = `rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /artifacts/{appId}/public/data/{document=**} {
-      allow read, write: if request.auth != null;
-    }
-  }
-}`;
+  const copyRules = () => {
+    navigator.clipboard?.writeText(SUGGESTED_FIRESTORE_RULES).then(() => {
+      setCopied(true);
+      addToast('已複製建議的 Firestore 安全規則', 'success');
+      setTimeout(() => setCopied(false), 2000);
+    });
+  };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      {/* 系統外觀與偏好設定 */}
-      <form onSubmit={handleSaveGeneral} className="bf-glass rounded-2xl p-6 space-y-4">
-        <h3 className="text-base font-extrabold flex items-center gap-2">
-          <Settings className="w-4 h-4 text-indigo-500" />
-          系統基本與個人化設定
-        </h3>
-        <div>
-          <label className="bf-label">系統名稱</label>
-          <input
-            type="text"
-            value={form.systemName}
-            onChange={(e) => setForm({ ...form, systemName: e.target.value })}
-            className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
-          />
+    <div className="space-y-6 max-w-4xl">
+      <div>
+        <h2 className="text-2xl font-extrabold tracking-tight">系統設定</h2>
+        <p className="text-sm text-slate-500 dark:text-slate-400">個人化介面、密碼安全與 Firebase 同步狀態</p>
+      </div>
+
+      {/* 基本設定 */}
+      <form onSubmit={handleSave} className="bf-glass rounded-2xl p-6 space-y-4">
+        <h3 className="text-base font-bold">品牌與外觀設定</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="space-y-1">
+            <label className="text-xs font-semibold">系統名稱</label>
+            <input
+              type="text"
+              value={form.systemName}
+              onChange={(e) => setForm((p) => ({ ...p, systemName: e.target.value }))}
+              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold">預設箱號前綴</label>
+            <input
+              type="text"
+              value={form.boxCodePrefix}
+              onChange={(e) => setForm((p) => ({ ...p, boxCodePrefix: e.target.value }))}
+              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono uppercase"
+            />
+          </div>
+          <div className="sm:col-span-2 space-y-1">
+            <label className="text-xs font-semibold">個人 Logo URL（選填）</label>
+            <input
+              type="url"
+              value={form.logoUrl}
+              onChange={(e) => setForm((p) => ({ ...p, logoUrl: e.target.value }))}
+              placeholder="https://..."
+              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
+            />
+          </div>
         </div>
-        <div>
-          <label className="bf-label">自訂 Logo 圖片 URL（選填）</label>
-          <input
-            type="url"
-            value={form.logoUrl}
-            onChange={(e) => setForm({ ...form, logoUrl: e.target.value })}
-            placeholder="https://..."
-            className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
-          />
-        </div>
-        <div>
-          <label className="bf-label">預設箱號前綴規則（例如 BF → BF-001）</label>
-          <input
-            type="text"
-            maxLength={6}
-            value={form.boxCodePrefix}
-            onChange={(e) => setForm({ ...form, boxCodePrefix: e.target.value })}
-            className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono uppercase"
-          />
-        </div>
-        <div>
-          <label className="bf-label">主題色系</label>
-          <div className="grid grid-cols-2 gap-2">
-            {THEME_PRESETS.map((tp) => (
+
+        <div className="space-y-2">
+          <label className="text-xs font-semibold">主題色系</label>
+          <div className="flex flex-wrap gap-2">
+            {THEME_PRESETS.map((t) => (
               <button
-                key={tp.id}
+                key={t.id}
                 type="button"
-                onClick={() => setForm({ ...form, themeId: tp.id })}
-                className={`p-2.5 rounded-xl border text-xs font-bold flex items-center gap-2 transition ${
-                  form.themeId === tp.id
-                    ? 'border-indigo-500 bg-indigo-500/10'
+                onClick={() => setForm((p) => ({ ...p, themeId: t.id }))}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold border flex items-center gap-2 transition ${
+                  form.themeId === t.id
+                    ? 'border-amber-600 bg-amber-500/15'
                     : 'border-slate-300 dark:border-slate-700'
                 }`}
               >
-                <span className="w-4 h-4 rounded-full" style={{ backgroundColor: tp.primary }} />
-                {tp.name}
+                <span className="w-3.5 h-3.5 rounded-full" style={{ backgroundColor: t.primary }} />
+                {t.name}
               </button>
             ))}
           </div>
         </div>
+
         <div className="flex items-center justify-between pt-2">
-          <span className="text-sm font-semibold">深色模式</span>
           <button
             type="button"
-            onClick={toggleDarkMode}
-            className="bf-btn-secondary px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5"
+            onClick={onToggleDark}
+            className="bf-btn-secondary px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-2"
           >
-            {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-500" />}
-            {darkMode ? '切換淺色模式' : '切換深色模式'}
+            {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
+            目前：{darkMode ? '深色模式' : '淺色模式'}
+          </button>
+
+          <button
+            type="submit"
+            disabled={saving}
+            className="bf-btn-primary px-5 py-2.5 rounded-xl text-sm font-bold disabled:opacity-60"
+          >
+            {saving ? '同步儲存中...' : '儲存系統設定'}
           </button>
         </div>
-        <button
-          type="submit"
-          disabled={saving}
-          className="bf-btn-primary w-full py-2.5 rounded-xl text-sm font-bold"
-        >
-          {saving ? '同步儲存中...' : '儲存並同步至雲端'}
-        </button>
       </form>
 
-      {/* 密碼修改與 Firebase 狀態 */}
-      <div className="space-y-6">
-        <form onSubmit={handlePwdSubmit} className="bf-glass rounded-2xl p-6 space-y-4">
-          <h3 className="text-base font-extrabold flex items-center gap-2">
-            <Lock className="w-4 h-4 text-rose-500" />
-            修改登入密碼（SHA-256 雜湊保護）
-          </h3>
-          <div>
-            <label className="bf-label">目前密碼</label>
-            <input
-              type="password"
-              value={pwdForm.current}
-              onChange={(e) => setPwdForm({ ...pwdForm, current: e.target.value })}
-              className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
-            />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="bf-label">新密碼（至少 4 碼）</label>
-              <input
-                type="password"
-                value={pwdForm.next}
-                onChange={(e) => setPwdForm({ ...pwdForm, next: e.target.value })}
-                className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
-              />
-            </div>
-            <div>
-              <label className="bf-label">確認新密碼</label>
-              <input
-                type="password"
-                value={pwdForm.confirm}
-                onChange={(e) => setPwdForm({ ...pwdForm, confirm: e.target.value })}
-                className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
-              />
-            </div>
-          </div>
-          <button type="submit" className="bf-btn-primary w-full py-2.5 rounded-xl text-sm font-bold">
-            更新系統密碼
+      {/* 修改登入密碼 */}
+      <form onSubmit={handlePwdSubmit} className="bf-glass rounded-2xl p-6 space-y-4">
+        <h3 className="text-base font-bold">修改登入密碼（SHA-256 雜湊儲存）</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <input
+            type="password"
+            placeholder="目前密碼"
+            value={pwdForm.oldPwd}
+            onChange={(e) => setPwdForm((p) => ({ ...p, oldPwd: e.target.value }))}
+            className="bf-input px-3.5 py-2.5 rounded-xl text-sm"
+          />
+          <input
+            type="password"
+            placeholder="新密碼（至少 4 碼）"
+            value={pwdForm.newPwd}
+            onChange={(e) => setPwdForm((p) => ({ ...p, newPwd: e.target.value }))}
+            className="bf-input px-3.5 py-2.5 rounded-xl text-sm"
+          />
+          <input
+            type="password"
+            placeholder="確認新密碼"
+            value={pwdForm.confirmPwd}
+            onChange={(e) => setPwdForm((p) => ({ ...p, confirmPwd: e.target.value }))}
+            className="bf-input px-3.5 py-2.5 rounded-xl text-sm"
+          />
+        </div>
+        <div className="flex justify-end">
+          <button type="submit" className="bf-btn-primary px-5 py-2.5 rounded-xl text-sm font-bold">
+            更新密碼
           </button>
-        </form>
+        </div>
+      </form>
 
-        <div className="bf-glass rounded-2xl p-6 space-y-3">
-          <h3 className="text-base font-extrabold flex items-center gap-2">
-            <Shield className="w-4 h-4 text-emerald-500" />
-            雲端同步狀態與安全規則建議
-          </h3>
-          <div className="text-xs space-y-1.5 text-slate-600 dark:text-slate-300">
-            <p>
-              連線狀態：
-              <strong className={isOnline ? 'text-emerald-500' : 'text-rose-500'}>
-                {isOnline ? '即時同步中（線上）' : '已離線'}
-              </strong>
-            </p>
-            <p>Firebase 專案 ID：<code className="font-mono">{firebaseConfig.projectId}</code></p>
-            <p>驗證 UID：<code className="font-mono break-all">{user?.uid || '驗證中'}</code></p>
+      {/* Firebase 同步狀態與安全規則 */}
+      <div className="bf-glass rounded-2xl p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-base font-bold">Firebase 連線與 Firestore 安全規則</h3>
+          <span
+            className={`px-3 py-1 rounded-full text-xs font-bold ${
+              isOnline && !permissionError
+                ? 'bg-emerald-500/15 text-emerald-600'
+                : 'bg-amber-500/15 text-amber-600'
+            }`}
+          >
+            {!isOnline ? '離線模式' : permissionError ? '需更新 Firestore Rules' : '即時同步連線中'}
+          </span>
+        </div>
+
+        <div className="text-xs text-slate-500 space-y-1">
+          <p>專案 ID：{DEFAULT_FIREBASE_CONFIG.projectId}</p>
+          <p>驗證狀態：{fbUser ? `已透過 Firebase Auth 匿名驗證 (${fbUser.uid.slice(0, 8)}...)` : '未取得 Auth 權杖'}</p>
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold">建議的 Firestore Rules（請貼至 Firebase Console 發布）</span>
+            <button
+              type="button"
+              onClick={copyRules}
+              className="bf-btn-secondary px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1"
+            >
+              {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+              {copied ? '已複製' : '複製規則'}
+            </button>
           </div>
-          <div className="pt-2">
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-xs font-bold text-slate-500">建議 Firestore Rules（請勿設為 if false）</span>
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard?.writeText(recommendedRules);
-                  addToast('已複製 Firestore Rules', 'info');
-                }}
-                className="text-xs text-indigo-500 font-bold inline-flex items-center gap-1"
-              >
-                <Copy className="w-3.5 h-3.5" /> 複製
-              </button>
-            </div>
-            <pre className="p-3 rounded-xl bg-slate-900 text-emerald-400 text-[11px] overflow-x-auto font-mono">
-              {recommendedRules}
-            </pre>
-          </div>
+          <pre className="p-3.5 rounded-xl bg-slate-900 text-slate-100 text-xs overflow-x-auto font-mono">
+            {SUGGESTED_FIRESTORE_RULES}
+          </pre>
         </div>
       </div>
     </div>
   );
 }
 
-/* ============================================================================
- * 17. 主應用程式 App
- * ========================================================================== */
+// ============================================================================
+// 9. 主應用程式 App
+// ============================================================================
+
 export default function App() {
-  // 認證與初始化狀態
+  const [db, setDb] = useState(null);
   const [fbUser, setFbUser] = useState(null);
   const [initializing, setInitializing] = useState(true);
   const [initError, setInitError] = useState('');
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [permissionError, setPermissionError] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(() => Boolean(safeGetLS(LS_KEYS.AUTH, false)));
 
-  // 系統即時資料（來自 Firestore onSnapshot）
   const [settings, setSettings] = useState({
     systemName: '箱序 BoxFlow',
     logoUrl: '',
-    themeId: 'indigo',
+    themeId: 'retro',
     boxCodePrefix: 'BF',
     passwordHash: '',
   });
@@ -4078,26 +3618,32 @@ export default function App() {
   const [locations, setLocations] = useState([]);
   const [activityLogs, setActivityLogs] = useState([]);
   const [packingRecords, setPackingRecords] = useState([]);
+  const [dataLoading, setDataLoading] = useState(true);
 
-  // UI 狀態
   const [activeTab, setActiveTab] = useState('dashboard');
-  const [darkMode, setDarkMode] = useState(false);
+  const [darkMode, setDarkMode] = useState(() => Boolean(safeGetLS(LS_KEYS.DARK, false)));
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [globalSearch, setGlobalSearch] = useState('');
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [toasts, setToasts] = useState([]);
   const [fabOpen, setFabOpen] = useState(false);
 
-  // Modal 與草稿狀態
+  // Modal 狀態
   const [itemModalOpen, setItemModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
-  const [itemDraft, setItemDraft] = useState(null);
+  const [itemDraft, setItemDraft] = useState(() => safeGetLS(LS_KEYS.DRAFT, null));
+  const [detailItem, setDetailItem] = useState(null);
+  const [moveItemTarget, setMoveItemTarget] = useState(null);
+  const [moveDestBoxId, setMoveDestBoxId] = useState('');
+
   const [boxModalOpen, setBoxModalOpen] = useState(false);
   const [editingBox, setEditingBox] = useState(null);
-  const [viewingBoxId, setViewingBoxId] = useState(null);
+  const [detailBox, setDetailBox] = useState(null);
   const [scannerOpen, setScannerOpen] = useState(false);
-  const [printPayload, setPrintPayload] = useState(null);
+
   const [deleteConfirm, setDeleteConfirm] = useState(null);
+  const [deleteBoxAction, setDeleteBoxAction] = useState('unassign');
+  const [deleteBoxTransferId, setDeleteBoxTransferId] = useState('');
 
   const addToast = useCallback((message, type = 'info') => {
     const id = `${Date.now()}_${Math.random()}`;
@@ -4107,171 +3653,195 @@ export default function App() {
     }, 3600);
   }, []);
 
-  // 網路連線監聽
   useEffect(() => {
-    const onOnline = () => {
+    safeSetLS(LS_KEYS.DARK, darkMode);
+  }, [darkMode]);
+
+  useEffect(() => {
+    safeSetLS(LS_KEYS.DRAFT, itemDraft);
+  }, [itemDraft]);
+
+  // 網路狀態監聽
+  useEffect(() => {
+    const handleOnline = () => {
       setIsOnline(true);
-      addToast('網路已恢復，資料已自動重新同步', 'success');
+      addToast('網路已恢復，資料將自動同步', 'success');
     };
-    const onOffline = () => {
+    const handleOffline = () => {
       setIsOnline(false);
-      addToast('目前處於離線狀態，變更將於連線恢復後同步', 'warning');
+      addToast('目前處於離線狀態，變更將暫緩寫入', 'warning');
     };
-    window.addEventListener('online', onOnline);
-    window.addEventListener('offline', onOffline);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
     return () => {
-      window.removeEventListener('online', onOnline);
-      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
     };
   }, [addToast]);
 
-  // 步驟 1：Firebase Auth 初始化（嚴格遵守先驗證再查詢）
+  // Firebase 初始化與匿名驗證
   useEffect(() => {
-    let mounted = true;
-    const initAuth = async () => {
-      try {
-        const customToken =
-          typeof globalThis !== 'undefined' ? globalThis.__initial_auth_token : null;
-        if (customToken) {
-          await signInWithCustomToken(auth, customToken);
-        } else {
-          await signInAnonymously(auth);
-        }
-      } catch (err) {
-        if (mounted) {
-          setInitError(`Firebase 驗證初始化失敗：${err.message}`);
+    let unsubAuth = () => {};
+    try {
+      const cfg = getFirebaseConfig();
+      const app = getApps().length ? getApp() : initializeApp(cfg);
+      const auth = getAuth(app);
+      const firestore = getFirestore(app);
+      setDb(firestore);
+
+      unsubAuth = onAuthStateChanged(auth, async (user) => {
+        if (user) {
+          setFbUser(user);
           setInitializing(false);
+        } else {
+          try {
+            const cred = await signInAnonymously(auth);
+            setFbUser(cred.user);
+          } catch {
+            // 若 Firebase Console 尚未啟用匿名登入，仍完成初始化以顯示友善提示
+            setFbUser(null);
+          } finally {
+            setInitializing(false);
+          }
         }
-      }
-    };
-    initAuth();
-    const unsub = onAuthStateChanged(auth, (u) => {
-      if (mounted) setFbUser(u);
-    });
-    return () => {
-      mounted = false;
-      unsub();
-    };
+      });
+    } catch (err) {
+      setInitError(err?.message || 'Firebase 初始化失敗');
+      setInitializing(false);
+    }
+
+    return () => unsubAuth();
   }, []);
 
-  // 步驟 2：Firestore 即時資料訂閱（僅在 fbUser 就緒後執行，且不使用複合查詢）
+  // Firestore onSnapshot 即時監聽
   useEffect(() => {
-    if (!fbUser) return;
-    let loadedFlags = { settings: false, items: false, boxes: false, categories: false, locations: false };
-    const checkAllLoaded = () => {
-      if (Object.values(loadedFlags).every(Boolean)) {
-        setInitializing(false);
+    if (!db || initializing) return undefined;
+    setDataLoading(true);
+    setPermissionError(false);
+
+    const handleSnapError = (err) => {
+      if (err?.code === 'permission-denied') {
+        setPermissionError(true);
       }
+      setDataLoading(false);
     };
 
-    const handleSnapErr = (label) => (err) => {
-      setInitError(`無法讀取 ${label} 資料（請確認 Firestore 安全規則已允許已驗證讀寫）：${err.message}`);
-      setInitializing(false);
-    };
+    const unsubs = [];
 
-    const unsubSettings = onSnapshot(
-      getDocRef('settings', 'main'),
-      (snap) => {
-        if (snap.exists()) {
-          setSettings((prev) => ({ ...prev, ...snap.data() }));
+    unsubs.push(
+      onSnapshot(
+        doc(db, 'settings', 'main'),
+        (snap) => {
+          if (snap.exists()) {
+            setSettings((prev) => ({ ...prev, ...snap.data() }));
+          }
+        },
+        handleSnapError
+      )
+    );
+
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'items'), orderBy('createdAt', 'desc')),
+        (snap) => {
+          setItems(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+          setDataLoading(false);
+        },
+        handleSnapError
+      )
+    );
+
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'boxes'), orderBy('createdAt', 'desc')),
+        (snap) => {
+          setBoxes(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        },
+        handleSnapError
+      )
+    );
+
+    unsubs.push(
+      onSnapshot(
+        collection(db, 'categories'),
+        (snap) => {
+          const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          setCategories(list.length > 0 ? list : DEFAULT_CATEGORIES.map((c, idx) => ({ id: `default_cat_${idx}`, ...c })));
+        },
+        () => {
+          setCategories(DEFAULT_CATEGORIES.map((c, idx) => ({ id: `default_cat_${idx}`, ...c })));
         }
-        loadedFlags.settings = true;
-        checkAllLoaded();
-      },
-      handleSnapErr('系統設定')
+      )
     );
 
-    const unsubItems = onSnapshot(
-      getColRef('items'),
-      (snap) => {
-        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        setItems(list);
-        loadedFlags.items = true;
-        checkAllLoaded();
-      },
-      handleSnapErr('物品清單')
+    unsubs.push(
+      onSnapshot(
+        collection(db, 'locations'),
+        (snap) => {
+          const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          setLocations(list.length > 0 ? list : DEFAULT_LOCATIONS.map((l, idx) => ({ id: `default_loc_${idx}`, ...l })));
+        },
+        () => {
+          setLocations(DEFAULT_LOCATIONS.map((l, idx) => ({ id: `default_loc_${idx}`, ...l })));
+        }
+      )
     );
 
-    const unsubBoxes = onSnapshot(
-      getColRef('boxes'),
-      (snap) => {
-        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        setBoxes(list);
-        loadedFlags.boxes = true;
-        checkAllLoaded();
-      },
-      handleSnapErr('箱子清單')
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'activity_logs'), orderBy('createdAt', 'desc'), limit(50)),
+        (snap) => {
+          setActivityLogs(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        },
+        () => {}
+      )
     );
 
-    const unsubCategories = onSnapshot(
-      getColRef('categories'),
-      (snap) => {
-        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        setCategories(list);
-        loadedFlags.categories = true;
-        checkAllLoaded();
-      },
-      handleSnapErr('分類資料')
-    );
-
-    const unsubLocations = onSnapshot(
-      getColRef('locations'),
-      (snap) => {
-        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        setLocations(list);
-        loadedFlags.locations = true;
-        checkAllLoaded();
-      },
-      handleSnapErr('位置資料')
-    );
-
-    const unsubLogs = onSnapshot(
-      getColRef('activity_logs'),
-      (snap) => {
-        const list = snap.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
-          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-        setActivityLogs(list);
-      },
-      () => {}
-    );
-
-    const unsubRecords = onSnapshot(
-      getColRef('packing_records'),
-      (snap) => {
-        const list = snap.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
-          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-        setPackingRecords(list);
-      },
-      () => {}
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'packing_records'), orderBy('createdAt', 'desc'), limit(60)),
+        (snap) => {
+          setPackingRecords(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        },
+        () => {}
+      )
     );
 
     return () => {
-      unsubSettings();
-      unsubItems();
-      unsubBoxes();
-      unsubCategories();
-      unsubLocations();
-      unsubLogs();
-      unsubRecords();
+      unsubs.forEach((fn) => fn());
     };
-  }, [fbUser]);
+  }, [db, initializing]);
 
-  // 記錄操作日誌
-  const logActivity = useCallback(async (action, detail, refId = '') => {
-    if (!fbUser) return;
-    try {
-      await addDoc(getColRef('activity_logs'), {
-        action,
-        detail,
-        refId,
-        createdAt: Date.now(),
-      });
-    } catch {
-      // 日誌寫入失敗不阻斷主流程
+  // 寫入操作紀錄
+  const logActivity = useCallback(
+    async (action, detail, targetId = '') => {
+      if (!db || !isOnline) return;
+      try {
+        await addDoc(collection(db, 'activity_logs'), {
+          action,
+          detail,
+          targetId,
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        });
+      } catch {
+        // 忽略日誌寫入權限錯誤
+      }
+    },
+    [db, isOnline]
+  );
+
+  const guardWrite = useCallback(() => {
+    if (!isOnline) {
+      addToast('目前為離線狀態，無法寫入 Firestore', 'error');
+      return false;
     }
-  }, [fbUser]);
+    if (!db) {
+      addToast('資料庫尚未就緒', 'error');
+      return false;
+    }
+    return true;
+  }, [db, isOnline, addToast]);
 
   // 登入驗證
   const handleLogin = async (plainPwd) => {
@@ -4280,217 +3850,215 @@ export default function App() {
     const storedHash = settings.passwordHash || defaultHash;
     if (inputHash === storedHash) {
       setIsLoggedIn(true);
+      safeSetLS(LS_KEYS.AUTH, { loggedIn: true, at: Date.now() });
       addToast(`歡迎回到 ${settings.systemName || '箱序 BoxFlow'}！`, 'success');
       return true;
     }
     return false;
   };
 
-  // 修改密碼
-  const handleChangePassword = async (currentPwd, nextPwd) => {
-    if (!fbUser) return false;
-    const currentHash = await hashPassword(currentPwd);
-    const defaultHash = await hashPassword('1234');
-    const storedHash = settings.passwordHash || defaultHash;
-    if (currentHash !== storedHash) {
-      addToast('目前密碼不正確', 'error');
-      return false;
-    }
+  // 物品 CRUD
+  const handleSaveItem = async (payload, editing) => {
+    if (!guardWrite()) return false;
     try {
-      const nextHash = await hashPassword(nextPwd);
-      await setDoc(
-        getDocRef('settings', 'main'),
-        { ...settings, passwordHash: nextHash, updatedAt: Date.now() },
-        { merge: true }
-      );
-      addToast('登入密碼已安全更新', 'success');
+      const now = Date.now();
+      if (editing) {
+        await updateDoc(doc(db, 'items', editing.id), { ...payload, updatedAt: now });
+        await logActivity('修改物品', `更新「${payload.name}」`, editing.id);
+        addToast('物品已更新', 'success');
+      } else {
+        const ref = await addDoc(collection(db, 'items'), { ...payload, createdAt: now, updatedAt: now });
+        await logActivity('新增物品', `建立「${payload.name}」`, ref.id);
+        addToast('物品已新增', 'success');
+      }
       return true;
     } catch (err) {
-      addToast(`更新密碼失敗：${err.message}`, 'error');
+      addToast(
+        err?.code === 'permission-denied'
+          ? 'Firestore 權限不足，請至「系統設定」更新資料庫安全規則'
+          : `儲存失敗：${err.message}`,
+        'error'
+      );
       return false;
     }
   };
 
-  // 儲存系統設定
-  const handleSaveSettings = async (patch) => {
-    if (!fbUser) return;
-    try {
-      await setDoc(
-        getDocRef('settings', 'main'),
-        { ...patch, updatedAt: Date.now() },
-        { merge: true }
-      );
-      addToast('系統設定已儲存並同步', 'success');
-    } catch (err) {
-      addToast(`儲存設定失敗：${err.message}`, 'error');
-    }
-  };
-
-  // 匯入預設分類與位置
-  const handleSeedCategories = async () => {
-    if (!fbUser) return;
-    try {
-      const batch = writeBatch(db);
-      const now = Date.now();
-      DEFAULT_CATEGORIES_SEED.forEach((c) => {
-        const ref = doc(getColRef('categories'));
-        batch.set(ref, { ...c, createdAt: now, updatedAt: now });
-      });
-      await batch.commit();
-      addToast('已匯入預設物品分類', 'success');
-    } catch (err) {
-      addToast(`匯入失敗：${err.message}`, 'error');
-    }
-  };
-
-  const handleSeedLocations = async () => {
-    if (!fbUser) return;
-    try {
-      const batch = writeBatch(db);
-      const now = Date.now();
-      DEFAULT_LOCATIONS_SEED.forEach((l) => {
-        const ref = doc(getColRef('locations'));
-        batch.set(ref, { ...l, createdAt: now, updatedAt: now });
-      });
-      await batch.commit();
-      addToast('已匯入預設存放位置', 'success');
-    } catch (err) {
-      addToast(`匯入失敗：${err.message}`, 'error');
-    }
-  };
-
-  // 物品 CRUD
-  const handleSaveItem = async (payload, existing) => {
-    if (!fbUser) return;
-    try {
-      const now = Date.now();
-      if (existing) {
-        await updateDoc(getDocRef('items', existing.id), { ...payload, updatedAt: now });
-        await logActivity('修改物品', `更新物品「${payload.name}」`, existing.id);
-        addToast(`已更新物品「${payload.name}」`, 'success');
-      } else {
-        const ref = await addDoc(getColRef('items'), { ...payload, createdAt: now, updatedAt: now });
-        await logActivity('新增物品', `建立物品「${payload.name}」`, ref.id);
-        addToast(`已新增物品「${payload.name}」`, 'success');
-      }
-    } catch (err) {
-      addToast(`儲存物品失敗：${err.message}`, 'error');
-    }
-  };
-
-  const handleMoveItemToBox = async (item, newBoxId) => {
-    if (!fbUser || !item) return;
-    try {
-      const box = boxes.find((b) => b.id === newBoxId);
-      const nextStatus = newBoxId
-        ? item.status === '尚未整理' || item.status === '待打包'
-          ? '已裝箱'
-          : item.status
-        : '待打包';
-      await updateDoc(getDocRef('items', item.id), {
-        boxId: newBoxId || '',
-        status: nextStatus,
-        updatedAt: Date.now(),
-      });
-      await addDoc(getColRef('packing_records'), {
-        type: newBoxId ? '裝箱作業' : '移出箱子',
-        title: newBoxId
-          ? `將「${item.name}」裝入 ${box?.boxCode || '箱子'}`
-          : `將「${item.name}」移出箱子`,
-        itemId: item.id,
-        boxId: newBoxId || '',
-        createdAt: Date.now(),
-      });
-      await logActivity(
-        newBoxId ? '裝箱操作' : '移出箱子',
-        newBoxId ? `物品「${item.name}」已放入 ${box?.boxCode || ''}` : `物品「${item.name}」已設為未裝箱`,
-        item.id
-      );
-      addToast(newBoxId ? `已將「${item.name}」放入 ${box?.boxCode}` : `已將「${item.name}」移出箱子`, 'success');
-    } catch (err) {
-      addToast(`移動物品失敗：${err.message}`, 'error');
-    }
-  };
-
-  const handleBatchStatusUpdate = async (ids, nextStatus) => {
-    if (!fbUser || ids.length === 0) return;
+  const handleBatchUpdateStatus = async (ids, status) => {
+    if (!guardWrite() || ids.length === 0) return;
     try {
       const batch = writeBatch(db);
       const now = Date.now();
       ids.forEach((id) => {
-        batch.update(getDocRef('items', id), { status: nextStatus, updatedAt: now });
+        batch.update(doc(db, 'items', id), { status, updatedAt: now });
       });
       await batch.commit();
-      await logActivity('批次更新', `將 ${ids.length} 件物品狀態更新為「${nextStatus}」`);
-      addToast(`已批次更新 ${ids.length} 件物品為「${nextStatus}」`, 'success');
+      await logActivity('批次更新', `將 ${ids.length} 件物品狀態改為「${status}」`);
+      addToast(`已批次更新 ${ids.length} 件物品`, 'success');
     } catch (err) {
       addToast(`批次更新失敗：${err.message}`, 'error');
     }
   };
 
+  const handlePackItem = async (itemId, boxId) => {
+    if (!guardWrite()) return false;
+    try {
+      const targetItem = items.find((i) => i.id === itemId);
+      const targetBox = boxes.find((b) => b.id === boxId);
+      const now = Date.now();
+      await updateDoc(doc(db, 'items', itemId), {
+        boxId: boxId || '',
+        status: boxId ? '已裝箱' : '待打包',
+        updatedAt: now,
+      });
+      const detail = boxId
+        ? `將「${targetItem?.name || ''}」放入箱子 ${targetBox?.code || ''}`
+        : `將「${targetItem?.name || ''}」移出箱子`;
+      await logActivity(boxId ? '裝箱操作' : '移出箱子', detail, itemId);
+      await addDoc(collection(db, 'packing_records'), {
+        type: boxId ? '裝箱' : '移出',
+        title: detail,
+        detail,
+        itemId,
+        boxId: boxId || '',
+        createdAt: now,
+        updatedAt: now,
+      });
+      addToast(detail, 'success');
+      return true;
+    } catch (err) {
+      addToast(`操作失敗：${err.message}`, 'error');
+      return false;
+    }
+  };
+
   // 箱子 CRUD
-  const handleSaveBox = async (payload, existing) => {
-    if (!fbUser) return;
+  const handleSaveBox = async (payload, editing) => {
+    if (!guardWrite()) return false;
     try {
       const now = Date.now();
-      if (existing) {
-        await updateDoc(getDocRef('boxes', existing.id), { ...payload, updatedAt: now });
-        await logActivity('修改箱子', `更新箱子 ${payload.boxCode}（${payload.name}）`, existing.id);
-        addToast(`已更新箱子 ${payload.boxCode}`, 'success');
+      if (editing) {
+        await updateDoc(doc(db, 'boxes', editing.id), { ...payload, updatedAt: now });
+        await logActivity('修改箱子', `更新箱子 ${payload.code} ${payload.name}`, editing.id);
+        addToast('箱子資料已更新', 'success');
       } else {
-        const ref = await addDoc(getColRef('boxes'), { ...payload, createdAt: now, updatedAt: now });
-        await logActivity('新增箱子', `建立箱子 ${payload.boxCode}（${payload.name}）`, ref.id);
-        addToast(`已建立新箱子 ${payload.boxCode}`, 'success');
+        const ref = await addDoc(collection(db, 'boxes'), { ...payload, createdAt: now, updatedAt: now });
+        await logActivity('新增箱子', `建立箱子 ${payload.code} ${payload.name}`, ref.id);
+        addToast(`已建立箱子 ${payload.code}`, 'success');
       }
+      return true;
     } catch (err) {
-      addToast(`儲存箱子失敗：${err.message}`, 'error');
+      addToast(
+        err?.code === 'permission-denied'
+          ? 'Firestore 權限不足，請至「系統設定」更新資料庫安全規則'
+          : `箱子儲存失敗：${err.message}`,
+        'error'
+      );
+      return false;
     }
   };
 
   const handleUpdateBoxStatus = async (box, nextStatus) => {
-    if (!fbUser || !box) return;
+    if (!guardWrite()) return;
     try {
-      await updateDoc(getDocRef('boxes', box.id), { status: nextStatus, updatedAt: Date.now() });
-      await addDoc(getColRef('packing_records'), {
-        type: '箱子狀態',
-        title: `箱子 ${box.boxCode} 更新為「${nextStatus}」`,
+      const now = Date.now();
+      await updateDoc(doc(db, 'boxes', box.id), { status: nextStatus, updatedAt: now });
+      const detail = `箱子 ${box.code} 狀態更新為「${nextStatus}」`;
+      await logActivity('更新搬運狀態', detail, box.id);
+      await addDoc(collection(db, 'packing_records'), {
+        type: nextStatus,
+        title: `${box.code} ${box.name}`,
+        detail,
         boxId: box.id,
-        createdAt: Date.now(),
+        createdAt: now,
+        updatedAt: now,
       });
-      await logActivity('狀態更新', `箱子 ${box.boxCode} 變更為「${nextStatus}」`, box.id);
-      addToast(`箱子 ${box.boxCode} 狀態已更新為「${nextStatus}」`, 'success');
+      addToast(detail, 'success');
     } catch (err) {
-      addToast(`更新狀態失敗：${err.message}`, 'error');
+      addToast(`狀態更新失敗：${err.message}`, 'error');
     }
   };
 
-  // 安全刪除確認執行（物品 / 箱子 / 位置）
-  const executeDelete = async () => {
-    if (!fbUser || !deleteConfirm) return;
+  // 分類 CRUD
+  const handleSaveCategory = async (payload, editing) => {
+    if (!guardWrite()) return false;
     try {
-      if (deleteConfirm.type === 'item') {
-        await deleteDoc(getDocRef('items', deleteConfirm.target.id));
-        await logActivity('刪除物品', `刪除物品「${deleteConfirm.target.name}」`, deleteConfirm.target.id);
-        addToast(`已刪除物品「${deleteConfirm.target.name}」`, 'success');
-      } else if (deleteConfirm.type === 'box') {
-        // 刪除箱子時，先將箱內物品解除箱子關聯（絕不連帶刪除物品）
-        const boxItems = items.filter((i) => i.boxId === deleteConfirm.target.id);
-        const batch = writeBatch(db);
-        const now = Date.now();
-        boxItems.forEach((it) => {
-          batch.update(getDocRef('items', it.id), { boxId: '', status: '待打包', updatedAt: now });
-        });
-        batch.delete(getDocRef('boxes', deleteConfirm.target.id));
-        await batch.commit();
-        await logActivity(
-          '刪除箱子',
-          `刪除箱子 ${deleteConfirm.target.boxCode}（已將 ${boxItems.length} 件物品安全移回未裝箱）`,
-          deleteConfirm.target.id
-        );
-        addToast(`已刪除箱子 ${deleteConfirm.target.boxCode}，箱內物品已保留為未裝箱`, 'success');
-      } else if (deleteConfirm.type === 'location') {
-        await deleteDoc(getDocRef('locations', deleteConfirm.target.id));
-        addToast(`已刪除位置「${deleteConfirm.target.name}」`, 'success');
+      const now = Date.now();
+      if (editing && !String(editing.id).startsWith('default_cat_')) {
+        await updateDoc(doc(db, 'categories', editing.id), { ...payload, updatedAt: now });
+      } else {
+        await addDoc(collection(db, 'categories'), { ...payload, createdAt: now, updatedAt: now });
+      }
+      addToast('分類已儲存', 'success');
+      return true;
+    } catch (err) {
+      addToast(`分類儲存失敗：${err.message}`, 'error');
+      return false;
+    }
+  };
+
+  const handleDeleteCategory = (cat, itemCount) => {
+    if (itemCount > 0) {
+      addToast(`分類「${cat.name}」仍有 ${itemCount} 件物品使用中，請先移轉物品分類後再刪除`, 'warning');
+      return;
+    }
+    if (String(cat.id).startsWith('default_cat_')) {
+      addToast('預設範本分類尚未寫入資料庫，無須刪除', 'info');
+      return;
+    }
+    setDeleteConfirm({ type: 'category', target: cat });
+  };
+
+  // 位置 CRUD
+  const handleSaveLocation = async (payload, editing) => {
+    if (!guardWrite()) return false;
+    try {
+      const now = Date.now();
+      if (editing && !String(editing.id).startsWith('default_loc_')) {
+        await updateDoc(doc(db, 'locations', editing.id), { ...payload, updatedAt: now });
+      } else {
+        await addDoc(collection(db, 'locations'), { ...payload, createdAt: now, updatedAt: now });
+      }
+      addToast('位置已儲存', 'success');
+      return true;
+    } catch (err) {
+      addToast(`位置儲存失敗：${err.message}`, 'error');
+      return false;
+    }
+  };
+
+  // 執行二次確認刪除
+  const executeDelete = async () => {
+    if (!deleteConfirm || !guardWrite()) return;
+    const { type, target } = deleteConfirm;
+    try {
+      if (type === 'item') {
+        await deleteDoc(doc(db, 'items', target.id));
+        await logActivity('刪除物品', `刪除「${target.name}」`, target.id);
+        addToast(`已刪除物品「${target.name}」`, 'success');
+      } else if (type === 'box') {
+        const boxItems = items.filter((i) => i.boxId === target.id);
+        if (boxItems.length > 0) {
+          const batch = writeBatch(db);
+          const now = Date.now();
+          const newBoxId = deleteBoxAction === 'transfer' ? deleteBoxTransferId : '';
+          boxItems.forEach((it) => {
+            batch.update(doc(db, 'items', it.id), {
+              boxId: newBoxId,
+              status: newBoxId ? '已裝箱' : '待打包',
+              updatedAt: now,
+            });
+          });
+          await batch.commit();
+        }
+        await deleteDoc(doc(db, 'boxes', target.id));
+        await logActivity('刪除箱子', `刪除箱子 ${target.code}（箱內物品已安全保留）`, target.id);
+        addToast(`已刪除箱子 ${target.code}，原有物品已安全處理`, 'success');
+      } else if (type === 'category') {
+        await deleteDoc(doc(db, 'categories', target.id));
+        addToast(`已刪除分類「${target.name}」`, 'success');
+      } else if (type === 'location') {
+        await deleteDoc(doc(db, 'locations', target.id));
+        addToast(`已刪除位置「${target.name}」`, 'success');
       }
       setDeleteConfirm(null);
     } catch (err) {
@@ -4498,235 +4066,275 @@ export default function App() {
     }
   };
 
-  // 分類與位置 CRUD
-  const handleSaveCategory = async (payload, existing) => {
-    if (!fbUser) return;
+  // 設定與密碼更新
+  const handleSaveSettings = async (nextPartial) => {
+    if (!guardWrite()) return;
+    try {
+      const merged = { ...settings, ...nextPartial, updatedAt: Date.now() };
+      await setDoc(doc(db, 'settings', 'main'), merged, { merge: true });
+      setSettings(merged);
+      addToast('系統設定已同步儲存', 'success');
+    } catch (err) {
+      addToast(`設定儲存失敗：${err.message}`, 'error');
+    }
+  };
+
+  const handleChangePassword = async (oldPwd, newPwd) => {
+    if (!guardWrite()) return false;
+    const oldHash = await hashPassword(oldPwd);
+    const defaultHash = await hashPassword('1234');
+    const currentHash = settings.passwordHash || defaultHash;
+    if (oldHash !== currentHash) {
+      addToast('目前密碼不正確', 'error');
+      return false;
+    }
+    const newHash = await hashPassword(newPwd);
+    await handleSaveSettings({ passwordHash: newHash });
+    addToast('登入密碼已更新', 'success');
+    return true;
+  };
+
+  // 行事曆自訂活動
+  const handleAddCalendarEvent = async (ev) => {
+    if (!guardWrite()) return false;
     try {
       const now = Date.now();
-      if (existing) {
-        await updateDoc(getDocRef('categories', existing.id), { ...payload, updatedAt: now });
-        addToast(`已更新分類「${payload.name}」`, 'success');
-      } else {
-        await addDoc(getColRef('categories'), { ...payload, createdAt: now, updatedAt: now });
-        addToast(`已新增分類「${payload.name}」`, 'success');
-      }
+      await addDoc(collection(db, 'packing_records'), { ...ev, createdAt: now, updatedAt: now });
+      addToast('已新增行事曆活動', 'success');
+      return true;
     } catch (err) {
-      addToast(`儲存分類失敗：${err.message}`, 'error');
+      addToast(`新增失敗：${err.message}`, 'error');
+      return false;
     }
   };
 
-  const handleDeleteCategory = async (cat, reassignTo) => {
-    if (!fbUser) return;
-    try {
-      const batch = writeBatch(db);
-      if (reassignTo) {
-        const affected = items.filter((i) => i.category === cat.name);
-        affected.forEach((it) => {
-          batch.update(getDocRef('items', it.id), { category: reassignTo, updatedAt: Date.now() });
-        });
-      }
-      batch.delete(getDocRef('categories', cat.id));
-      await batch.commit();
-      addToast(`已刪除分類「${cat.name}」`, 'success');
-    } catch (err) {
-      addToast(`刪除分類失敗：${err.message}`, 'error');
-    }
+  // 列印函式
+  const printSingleBoxLabel = (box) => {
+    const count = items.filter((i) => i.boxId === box.id).length;
+    const html = `
+      <div class="label-card" style="max-width:420px;margin:0 auto;">
+        <div style="border-left:8px solid ${box.color || '#b45309'};padding-left:12px;">
+          <div class="code">${box.code}</div>
+          <h2>${box.name}</h2>
+        </div>
+        <div class="meta">類型：${box.type} ｜ 物品數：${count} 件</div>
+        <div class="meta">位置：${box.location || '-'} → 目的地：${box.destination || '-'}</div>
+        ${box.caution ? `<div class="meta" style="color:#dc2626;font-weight:bold;">⚠️ 注意：${box.caution}</div>` : ''}
+      </div>`;
+    openPrintWindow(`箱號標籤_${box.code}`, html);
   };
 
-  const handleSaveLocation = async (payload, existing) => {
-    if (!fbUser) return;
-    try {
-      const now = Date.now();
-      if (existing) {
-        await updateDoc(getDocRef('locations', existing.id), { ...payload, updatedAt: now });
-        addToast(`已更新位置「${payload.name}」`, 'success');
-      } else {
-        await addDoc(getColRef('locations'), { ...payload, createdAt: now, updatedAt: now });
-        addToast(`已新增位置「${payload.name}」`, 'success');
-      }
-    } catch (err) {
-      addToast(`儲存位置失敗：${err.message}`, 'error');
+  const printAllLabels = () => {
+    if (boxes.length === 0) {
+      addToast('尚無箱子可列印標籤', 'warning');
+      return;
     }
+    const cards = boxes
+      .map((box) => {
+        const count = items.filter((i) => i.boxId === box.id).length;
+        return `<div class="label-card">
+          <div style="border-left:6px solid ${box.color || '#b45309'};padding-left:10px;">
+            <div class="code">${box.code}</div>
+            <h3>${box.name}</h3>
+          </div>
+          <div class="meta">物品數：${count} 件 ｜ 狀態：${box.status}</div>
+          <div class="meta">目的地：${box.destination || '-'}</div>
+          ${box.caution ? `<div class="meta" style="color:#dc2626;font-weight:bold;">⚠️ ${box.caution}</div>` : ''}
+        </div>`;
+      })
+      .join('');
+    openPrintWindow('BoxFlow_全部箱號標籤', `<div class="label-grid">${cards}</div>`);
   };
 
-  const handleAddCustomEvent = async (ev) => {
-    if (!fbUser) return;
-    try {
-      await addDoc(getColRef('packing_records'), { ...ev, createdAt: Date.now() });
-      addToast('已新增打包日程', 'success');
-    } catch (err) {
-      addToast(`新增日程失敗：${err.message}`, 'error');
+  const printPackingPDF = () => {
+    if (boxes.length === 0) {
+      addToast('尚無箱子可匯出裝箱清單', 'warning');
+      return;
     }
+    const pages = boxes
+      .map((box) => {
+        const boxItems = items.filter((i) => i.boxId === box.id);
+        const rows =
+          boxItems.length === 0
+            ? `<tr><td colspan="4" style="text-align:center;color:#94a3b8;">箱內尚無物品</td></tr>`
+            : boxItems
+                .map(
+                  (it) =>
+                    `<tr><td>${it.name}${it.isFragile ? ' (易碎)' : ''}${it.isValuable ? ' (貴重)' : ''}</td><td>${it.category}</td><td>${it.quantity} ${it.unit || '件'}</td><td>${it.notes || ''}</td></tr>`
+                )
+                .join('');
+        return `<div class="page-break">
+          <h1>[${box.code}] ${box.name}</h1>
+          <p class="meta">類型：${box.type} ｜ 目的地：${box.destination || '-'} ｜ 狀態：${box.status} ｜ 注意事項：${box.caution || '無'}</p>
+          <table>
+            <thead><tr><th>物品名稱</th><th>分類</th><th>數量</th><th>備註</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>`;
+      })
+      .join('');
+    openPrintWindow('BoxFlow_裝箱清單', pages);
   };
 
-  // 主題顏色
+  // 主題與內嵌樣式（嚴格遵守所有 CSS 寫在 App.jsx）
   const activeTheme = THEME_PRESETS.find((t) => t.id === settings.themeId) || THEME_PRESETS[0];
-  const viewingBox = useMemo(() => boxes.find((b) => b.id === viewingBoxId) || null, [boxes, viewingBoxId]);
+  const isRetroTheme = activeTheme.id === 'retro';
 
-  const navItems = [
-    { id: 'dashboard', label: '首頁看板', icon: LayoutDashboard },
-    { id: 'items', label: '物品管理', icon: Package, badge: items.length },
-    { id: 'boxes', label: '箱子管理', icon: Box, badge: boxes.length },
-    { id: 'categories', label: '分類管理', icon: Tags },
-    { id: 'progress', label: '裝箱進度', icon: Layers },
-    { id: 'locations', label: '位置管理', icon: MapPin },
-    { id: 'calendar', label: '打包行事曆', icon: Calendar },
-    { id: 'reports', label: '統計報表', icon: BarChart3 },
-    { id: 'settings', label: '系統設定', icon: Settings },
-  ];
-
-  // 所有樣式直接寫在 App.jsx 中
   const embeddedStyles = `
     :root {
       --bf-primary: ${activeTheme.primary};
       --bf-accent: ${activeTheme.accent};
-      --bf-bg: ${darkMode ? '#0b1120' : '#f1f5f9'};
-      --bf-text: ${darkMode ? '#f1f5f9' : '#0f172a'};
-      --bf-glass: ${darkMode ? 'rgba(30, 41, 59, 0.72)' : 'rgba(255, 255, 255, 0.82)'};
-      --bf-modal: ${darkMode ? '#1e293b' : '#ffffff'};
-      --bf-border: ${darkMode ? 'rgba(148, 163, 184, 0.16)' : 'rgba(15, 23, 42, 0.08)'};
-      --bf-input-bg: ${darkMode ? 'rgba(15, 23, 42, 0.65)' : 'rgba(248, 250, 252, 0.95)'};
+      --bf-bg: ${darkMode ? (isRetroTheme ? '#181411' : '#0b1120') : (isRetroTheme ? '#f6f1e7' : '#f1f5f9')};
+      --bf-text: ${darkMode ? (isRetroTheme ? '#f5efe6' : '#f1f5f9') : (isRetroTheme ? '#29221c' : '#0f172a')};
+      --bf-glass: ${
+        darkMode
+          ? isRetroTheme
+            ? 'rgba(38, 32, 27, 0.80)'
+            : 'rgba(30, 41, 59, 0.76)'
+          : isRetroTheme
+            ? 'rgba(255, 252, 245, 0.88)'
+            : 'rgba(255, 255, 255, 0.85)'
+      };
+      --bf-modal: ${darkMode ? (isRetroTheme ? '#26201b' : '#1e293b') : (isRetroTheme ? '#fffdf8' : '#ffffff')};
+      --bf-border: ${
+        darkMode
+          ? isRetroTheme
+            ? 'rgba(217, 179, 130, 0.22)'
+            : 'rgba(148, 163, 184, 0.18)'
+          : isRetroTheme
+            ? 'rgba(146, 108, 68, 0.22)'
+            : 'rgba(15, 23, 42, 0.10)'
+      };
+      --bf-input-bg: ${
+        darkMode
+          ? isRetroTheme
+            ? 'rgba(24, 20, 17, 0.72)'
+            : 'rgba(15, 23, 42, 0.68)'
+          : isRetroTheme
+            ? 'rgba(250, 245, 235, 0.94)'
+            : 'rgba(248, 250, 252, 0.95)'
+      };
     }
+    *, *::before, *::after { box-sizing: border-box; }
     body {
+      margin: 0;
       background: var(--bf-bg);
       color: var(--bf-text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", "PingFang TC", sans-serif;
-      margin: 0;
+      font-family: "Noto Sans TC", "PingFang TC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       overflow-x: hidden;
     }
     .bf-app-bg {
+      min-height: 100vh;
+      color: var(--bf-text);
       background: ${
         darkMode
-          ? 'radial-gradient(circle at 12% 10%, rgba(99,102,241,0.16), transparent 40%), radial-gradient(circle at 88% 85%, rgba(6,182,212,0.12), transparent 40%), #0b1120'
-          : 'radial-gradient(circle at 12% 10%, rgba(99,102,241,0.12), transparent 42%), radial-gradient(circle at 88% 85%, rgba(6,182,212,0.10), transparent 42%), #f1f5f9'
+          ? isRetroTheme
+            ? 'radial-gradient(circle at 12% 10%, rgba(180,83,9,0.22), transparent 42%), radial-gradient(circle at 88% 85%, rgba(15,118,110,0.16), transparent 44%), #181411'
+            : 'radial-gradient(circle at 12% 10%, rgba(99,102,241,0.18), transparent 40%), radial-gradient(circle at 88% 85%, rgba(6,182,212,0.14), transparent 40%), #0b1120'
+          : isRetroTheme
+            ? 'radial-gradient(circle at 10% 8%, rgba(217,119,6,0.15), transparent 44%), radial-gradient(circle at 88% 88%, rgba(13,148,136,0.13), transparent 44%), #f6f1e7'
+            : 'radial-gradient(circle at 12% 10%, rgba(99,102,241,0.12), transparent 42%), radial-gradient(circle at 88% 85%, rgba(6,182,212,0.10), transparent 42%), #f1f5f9'
       };
-      color: var(--bf-text);
-      min-height: 100vh;
     }
     .bf-glass {
       background: var(--bf-glass);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       border: 1px solid var(--bf-border);
-      box-shadow: 0 8px 28px rgba(15, 23, 42, ${darkMode ? '0.28' : '0.06'});
+      box-shadow: 0 10px 28px rgba(68, 44, 18, ${darkMode ? '0.32' : '0.08'});
     }
-    .bf-modal-card {
+    .bf-modal-surface {
       background: var(--bf-modal);
       color: var(--bf-text);
-      border: 1px solid var(--bf-border);
-    }
-    .bf-gradient-bg {
-      background: linear-gradient(135deg, var(--bf-primary), var(--bf-accent));
-    }
-    .bf-btn-primary {
-      background: linear-gradient(135deg, var(--bf-primary), var(--bf-accent));
-      color: #ffffff;
-      box-shadow: 0 6px 18px rgba(99, 102, 241, 0.28);
-      transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
-    }
-    .bf-btn-primary:hover:not(:disabled) {
-      transform: translateY(-1px);
-      box-shadow: 0 10px 22px rgba(99, 102, 241, 0.36);
-    }
-    .bf-btn-primary:active:not(:disabled) {
-      transform: scale(0.97);
-    }
-    .bf-btn-secondary {
-      background: ${darkMode ? 'rgba(51, 65, 85, 0.65)' : 'rgba(255, 255, 255, 0.9)'};
-      color: var(--bf-text);
-      border: 1px solid var(--bf-border);
-      transition: all 0.16s ease;
-    }
-    .bf-btn-secondary:hover:not(:disabled) {
-      border-color: var(--bf-primary);
+      border-color: var(--bf-border);
     }
     .bf-card-hover {
-      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      transition: transform 0.22s ease, box-shadow 0.22s ease;
     }
     .bf-card-hover:hover {
       transform: translateY(-3px);
-      box-shadow: 0 14px 32px rgba(15, 23, 42, ${darkMode ? '0.42' : '0.1'});
+      box-shadow: 0 16px 34px rgba(68, 44, 18, ${darkMode ? '0.42' : '0.13'});
     }
     .bf-input {
       background: var(--bf-input-bg);
       color: var(--bf-text);
       border: 1px solid var(--bf-border);
       outline: none;
-      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
     }
     .bf-input:focus {
       border-color: var(--bf-primary);
-      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.18);
+      box-shadow: 0 0 0 3px ${activeTheme.primary}28;
     }
-    .bf-label {
-      display: block;
-      font-size: 0.75rem;
-      font-weight: 600;
-      margin-bottom: 0.35rem;
-      opacity: 0.85;
+    .bf-btn-primary {
+      background: linear-gradient(135deg, var(--bf-primary), var(--bf-accent));
+      color: #ffffff;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.15s ease, filter 0.2s ease;
     }
+    .bf-btn-primary:hover { filter: brightness(1.06); transform: translateY(-1px); }
+    .bf-btn-primary:active { transform: scale(0.98); }
+    .bf-btn-secondary {
+      background: var(--bf-input-bg);
+      color: var(--bf-text);
+      border: 1px solid var(--bf-border);
+      cursor: pointer;
+      transition: background 0.18s ease, transform 0.15s ease;
+    }
+    .bf-btn-secondary:hover { filter: brightness(0.97); }
     @keyframes bfFadeIn { from { opacity: 0; } to { opacity: 1; } }
-    @keyframes bfScaleIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
-    @keyframes bfSlideIn { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: translateX(0); } }
-    @keyframes bfScan { 0% { top: 6%; } 50% { top: 88%; } 100% { top: 6%; } }
-    .bf-fade-in { animation: bfFadeIn 0.2s ease-out; }
-    .bf-scale-in { animation: bfScaleIn 0.22s ease-out; }
-    .bf-slide-in { animation: bfSlideIn 0.22s ease-out; }
-    .bf-scan-line {
-      position: absolute;
-      left: 6%;
-      right: 6%;
-      height: 2px;
-      background: linear-gradient(90deg, transparent, #6366f1, #06b6d4, transparent);
-      box-shadow: 0 0 10px #06b6d4;
-      animation: bfScan 2.2s ease-in-out infinite;
-    }
-    @media print {
-      body * { visibility: hidden; }
-      #bf-print-area, #bf-print-area * { visibility: visible; }
-      #bf-print-area {
-        position: absolute;
-        left: 0;
-        top: 0;
-        width: 100%;
-        border: none !important;
-        padding: 0 !important;
-      }
-      .no-print { display: none !important; }
-    }
+    @keyframes bfScaleIn { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+    @keyframes bfScan { 0%, 100% { top: 8%; } 50% { top: 90%; } }
+    .bf-fade-in { animation: bfFadeIn 0.2s ease forwards; }
+    .bf-scale-in { animation: bfScaleIn 0.22s ease forwards; }
+    .bf-scan-line { animation: bfScan 2.2s ease-in-out infinite; }
   `;
 
-  // 初始化全螢幕 Loading Overlay
+  const navItems = [
+    { id: 'dashboard', label: '首頁 Dashboard', icon: LayoutDashboard },
+    { id: 'items', label: '物品管理', icon: Package },
+    { id: 'boxes', label: '箱子管理', icon: Box },
+    { id: 'categories', label: '分類管理', icon: Tags },
+    { id: 'progress', label: '裝箱進度', icon: ClipboardCheck },
+    { id: 'locations', label: '位置管理', icon: MapPin },
+    { id: 'calendar', label: '打包行事曆', icon: CalendarIcon },
+    { id: 'reports', label: '統計報表', icon: BarChart3 },
+    { id: 'settings', label: '系統設定', icon: Settings },
+  ];
+
+  // 1) 初始化 Loading Overlay
   if (initializing) {
     return (
       <div className={darkMode ? 'dark' : ''}>
         <style>{embeddedStyles}</style>
-        <div className="bf-app-bg min-h-screen flex flex-col items-center justify-center p-6 text-center">
-          <div className="w-20 h-20 rounded-3xl bf-gradient-bg text-white flex items-center justify-center shadow-2xl mb-5 animate-bounce">
-            <Box className="w-10 h-10" />
+        <div className="min-h-screen bf-app-bg flex flex-col items-center justify-center gap-4 p-6">
+          <div className="w-16 h-16 rounded-2xl bf-btn-primary flex items-center justify-center shadow-xl animate-bounce">
+            <Box className="w-8 h-8 text-white" />
           </div>
-          <h1 className="text-2xl font-black tracking-tight mb-2">箱序 BoxFlow 載入中...</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">正在初始化雲端資料庫與即時同步連線</p>
+          <h1 className="text-xl font-extrabold tracking-wide">箱序 BoxFlow 載入中...</h1>
+          <p className="text-xs text-slate-500">正在初始化 Firebase 與雲端即時同步</p>
         </div>
       </div>
     );
   }
 
-  // 初始化錯誤畫面
+  // 2) 初始化嚴重錯誤畫面
   if (initError) {
     return (
       <div className={darkMode ? 'dark' : ''}>
         <style>{embeddedStyles}</style>
-        <div className="bf-app-bg min-h-screen flex items-center justify-center p-6">
-          <div className="bf-glass rounded-3xl p-8 max-w-lg w-full text-center space-y-4">
+        <div className="min-h-screen bf-app-bg flex items-center justify-center p-6">
+          <div className="bf-glass rounded-3xl p-8 max-w-md text-center space-y-4">
             <AlertTriangle className="w-12 h-12 text-rose-500 mx-auto" />
-            <h2 className="text-xl font-extrabold">資料庫連線失敗</h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400 break-words">{initError}</p>
+            <h2 className="text-lg font-bold">系統初始化失敗</h2>
+            <p className="text-sm text-slate-500">{initError}</p>
             <button
+              type="button"
               onClick={() => window.location.reload()}
-              className="bf-btn-primary px-6 py-2.5 rounded-xl text-sm font-bold inline-flex items-center gap-2"
+              className="bf-btn-primary px-5 py-2.5 rounded-xl text-sm font-bold"
             >
-              <RefreshCw className="w-4 h-4" /> 重新載入
+              重新載入
             </button>
           </div>
         </div>
@@ -4734,46 +4342,44 @@ export default function App() {
     );
   }
 
-  // 未登入顯示登入頁
+  // 3) 登入畫面
   if (!isLoggedIn) {
     return (
       <div className={darkMode ? 'dark' : ''}>
         <style>{embeddedStyles}</style>
-        <ToastContainer toasts={toasts} onRemove={(id) => setToasts((p) => p.filter((x) => x.id !== id))} />
-        <div className="bf-app-bg">
-          <LoginView
-            systemName={settings.systemName || '箱序 BoxFlow'}
-            logoUrl={settings.logoUrl}
-            onLogin={handleLogin}
-            darkMode={darkMode}
-            toggleDarkMode={() => setDarkMode((d) => !d)}
-          />
-        </div>
+        <LoginScreen
+          systemName={settings.systemName || '箱序 BoxFlow'}
+          logoUrl={settings.logoUrl}
+          onLogin={handleLogin}
+          darkMode={darkMode}
+          onToggleDark={() => setDarkMode((d) => !d)}
+        />
       </div>
     );
   }
 
-  const renderMainView = () => {
+  const renderMainContent = () => {
+    if (dataLoading && items.length === 0 && boxes.length === 0 && !permissionError) {
+      return <SkeletonCards count={8} />;
+    }
+
     switch (activeTab) {
       case 'dashboard':
         return (
           <DashboardView
             items={items}
             boxes={boxes}
-            categories={categories}
-            locations={locations}
             activityLogs={activityLogs}
             darkMode={darkMode}
             onNavigate={setActiveTab}
-            onOpenNewItem={() => {
+            onOpenAddItem={() => {
               setEditingItem(null);
               setItemModalOpen(true);
             }}
-            onOpenNewBox={() => {
+            onOpenAddBox={() => {
               setEditingBox(null);
               setBoxModalOpen(true);
             }}
-            onOpenScanner={() => setScannerOpen(true)}
           />
         );
       case 'items':
@@ -4784,17 +4390,22 @@ export default function App() {
             categories={categories}
             locations={locations}
             globalSearch={globalSearch}
-            onOpenNewItem={() => {
+            onAdd={() => {
               setEditingItem(null);
               setItemModalOpen(true);
             }}
-            onEditItem={(it) => {
+            onEdit={(it) => {
               setEditingItem(it);
               setItemModalOpen(true);
             }}
-            onDeleteItem={(it) => setDeleteConfirm({ type: 'item', target: it })}
-            onMoveItemToBox={handleMoveItemToBox}
-            onBatchStatusUpdate={handleBatchStatusUpdate}
+            onDelete={(it) => setDeleteConfirm({ type: 'item', target: it })}
+            onViewDetail={(it) => setDetailItem(it)}
+            onMoveItem={(it) => {
+              setMoveItemTarget(it);
+              setMoveDestBoxId(it.boxId || '');
+            }}
+            onBatchUpdateStatus={handleBatchUpdateStatus}
+            onOpenScanner={() => setScannerOpen(true)}
           />
         );
       case 'boxes':
@@ -4802,22 +4413,24 @@ export default function App() {
           <BoxesView
             boxes={boxes}
             items={items}
-            locations={locations}
             globalSearch={globalSearch}
-            onOpenNewBox={() => {
+            onAdd={() => {
               setEditingBox(null);
               setBoxModalOpen(true);
             }}
-            onEditBox={(b) => {
+            onEdit={(b) => {
               setEditingBox(b);
               setBoxModalOpen(true);
             }}
-            onDeleteBox={(b) => setDeleteConfirm({ type: 'box', target: b })}
-            onViewBox={(b) => setViewingBoxId(b.id)}
+            onDelete={(b) => {
+              setDeleteBoxAction('unassign');
+              setDeleteBoxTransferId('');
+              setDeleteConfirm({ type: 'box', target: b });
+            }}
+            onSelectBox={(b) => setDetailBox(b)}
             onUpdateBoxStatus={handleUpdateBoxStatus}
+            onPrintLabel={printSingleBoxLabel}
             onOpenScanner={() => setScannerOpen(true)}
-            onPrintBoxLabel={(b) => setPrintPayload({ mode: 'labels', title: `箱號標籤：${b.boxCode}`, boxes: [b] })}
-            onPrintAllLabels={() => setPrintPayload({ mode: 'labels', title: '列印所有箱號標籤', boxes })}
           />
         );
       case 'categories':
@@ -4828,7 +4441,7 @@ export default function App() {
             locations={locations}
             onSaveCategory={handleSaveCategory}
             onDeleteCategory={handleDeleteCategory}
-            onSeedCategories={handleSeedCategories}
+            addToast={addToast}
           />
         );
       case 'progress':
@@ -4836,7 +4449,8 @@ export default function App() {
           <PackingProgressView
             items={items}
             boxes={boxes}
-            onPackItem={handleMoveItemToBox}
+            packingRecords={packingRecords}
+            onPackItem={handlePackItem}
             onUpdateBoxStatus={handleUpdateBoxStatus}
           />
         );
@@ -4847,8 +4461,14 @@ export default function App() {
             boxes={boxes}
             items={items}
             onSaveLocation={handleSaveLocation}
-            onDeleteLocation={(loc) => setDeleteConfirm({ type: 'location', target: loc })}
-            onSeedLocations={handleSeedLocations}
+            onDeleteLocation={(loc) => {
+              if (String(loc.id).startsWith('default_loc_')) {
+                addToast('預設範本位置尚未寫入資料庫，無須刪除', 'info');
+                return;
+              }
+              setDeleteConfirm({ type: 'location', target: loc });
+            }}
+            addToast={addToast}
           />
         );
       case 'calendar':
@@ -4857,7 +4477,7 @@ export default function App() {
             items={items}
             boxes={boxes}
             packingRecords={packingRecords}
-            onAddCustomEvent={handleAddCustomEvent}
+            onAddEvent={handleAddCalendarEvent}
           />
         );
       case 'reports':
@@ -4866,35 +4486,38 @@ export default function App() {
             items={items}
             boxes={boxes}
             categories={categories}
-            locations={locations}
-            darkMode={darkMode}
-            onPrintPackingPDF={() => setPrintPayload({ mode: 'list', title: '完整裝箱內容清單（PDF）', boxes })}
-            onPrintAllLabels={() => setPrintPayload({ mode: 'labels', title: '所有箱號標籤（A4）', boxes })}
             addToast={addToast}
+            onPrintPackingPDF={printPackingPDF}
+            onPrintAllLabels={printAllLabels}
           />
         );
       case 'settings':
         return (
           <SettingsView
             settings={settings}
+            darkMode={darkMode}
+            onToggleDark={() => setDarkMode((d) => !d)}
             onSaveSettings={handleSaveSettings}
             onChangePassword={handleChangePassword}
-            darkMode={darkMode}
-            toggleDarkMode={() => setDarkMode((d) => !d)}
             isOnline={isOnline}
-            user={fbUser}
+            fbUser={fbUser}
+            permissionError={permissionError}
             addToast={addToast}
           />
         );
       default:
         return (
-          <EmptyState
-            icon={AlertTriangle}
-            title="404 － 找不到此頁面"
-            description="您所訪問的頁面不存在，請返回首頁看板繼續操作。"
-            actionLabel="返回首頁"
-            onAction={() => setActiveTab('dashboard')}
-          />
+          <div className="bf-glass rounded-3xl p-12 text-center space-y-4">
+            <h2 className="text-5xl font-extrabold text-amber-600">404</h2>
+            <p className="text-base font-bold">找不到此頁面</p>
+            <button
+              type="button"
+              onClick={() => setActiveTab('dashboard')}
+              className="bf-btn-primary px-5 py-2.5 rounded-xl text-sm font-bold"
+            >
+              返回首頁 Dashboard
+            </button>
+          </div>
         );
     }
   };
@@ -4902,86 +4525,76 @@ export default function App() {
   return (
     <div className={darkMode ? 'dark' : ''}>
       <style>{embeddedStyles}</style>
-      <ToastContainer toasts={toasts} onRemove={(id) => setToasts((p) => p.filter((x) => x.id !== id))} />
 
-      <div className="bf-app-bg flex min-h-screen">
+      <div className="min-h-screen bf-app-bg flex">
         {/* 手機版側邊欄遮罩 */}
         {sidebarOpen && (
           <div
-            className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-sm lg:hidden"
+            className="fixed inset-0 z-30 bg-slate-950/50 lg:hidden"
             onClick={() => setSidebarOpen(false)}
           />
         )}
 
-        {/* 左側導覽列 */}
+        {/* 左側導覽側邊欄 */}
         <aside
-          className={`fixed lg:sticky top-0 left-0 z-40 h-screen w-64 bf-glass border-r flex flex-col justify-between transition-transform duration-200 no-print ${
+          className={`fixed lg:sticky top-0 left-0 z-40 h-screen w-64 bf-glass border-r flex flex-col transition-transform duration-300 ${
             sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
           }`}
         >
-          <div className="p-4 overflow-y-auto flex-1">
-            {/* 品牌標誌 */}
-            <div className="flex items-center justify-between px-2 py-2 mb-5">
-              <div className="flex items-center gap-3 min-w-0">
-                {settings.logoUrl ? (
-                  <img src={settings.logoUrl} alt="Logo" className="w-9 h-9 rounded-xl object-cover" />
-                ) : (
-                  <div className="w-9 h-9 rounded-xl bf-gradient-bg text-white flex items-center justify-center shadow-md shrink-0">
-                    <Box className="w-5 h-5" />
-                  </div>
-                )}
-                <div className="min-w-0">
-                  <h1 className="font-black text-base truncate">{settings.systemName || '箱序 BoxFlow'}</h1>
-                  <p className="text-[11px] text-slate-500 truncate">打包與裝箱管理</p>
+          <div className="p-5 flex items-center justify-between gap-2 border-b border-slate-200/60 dark:border-slate-700/60">
+            <div className="flex items-center gap-2.5 min-w-0">
+              {settings.logoUrl ? (
+                <img src={settings.logoUrl} alt="Logo" className="w-9 h-9 rounded-xl object-cover" />
+              ) : (
+                <div className="w-9 h-9 rounded-xl bf-btn-primary flex items-center justify-center shrink-0">
+                  <Box className="w-5 h-5 text-white" />
                 </div>
+              )}
+              <div className="min-w-0">
+                <h1 className="font-extrabold text-sm truncate">{settings.systemName || '箱序 BoxFlow'}</h1>
+                <p className="text-[11px] text-slate-500">物品裝箱管理</p>
               </div>
-              <button onClick={() => setSidebarOpen(false)} className="lg:hidden p-1.5 rounded-lg">
-                <X className="w-5 h-5" />
-              </button>
             </div>
-
-            {/* 導覽選單 */}
-            <nav className="space-y-1">
-              {navItems.map((nav) => {
-                const Icon = nav.icon;
-                const active = activeTab === nav.id;
-                return (
-                  <button
-                    key={nav.id}
-                    onClick={() => {
-                      setActiveTab(nav.id);
-                      setSidebarOpen(false);
-                    }}
-                    className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition ${
-                      active
-                        ? 'bf-gradient-bg text-white shadow-md'
-                        : 'hover:bg-indigo-500/10 text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    <span className="flex items-center gap-3">
-                      <Icon className="w-4 h-4" />
-                      {nav.label}
-                    </span>
-                    {nav.badge !== undefined && (
-                      <span
-                        className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${
-                          active ? 'bg-white/25 text-white' : 'bg-slate-200/80 dark:bg-slate-700/80'
-                        }`}
-                      >
-                        {nav.badge}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(false)}
+              className="lg:hidden p-1.5 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-700/60"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
 
-          {/* 側邊欄底部登出 */}
+          <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(item.id);
+                    setSidebarOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition ${
+                    active
+                      ? 'bf-btn-primary shadow-md'
+                      : 'hover:bg-amber-500/10 text-slate-700 dark:text-slate-200'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
           <div className="p-4 border-t border-slate-200/60 dark:border-slate-700/60">
             <button
+              type="button"
               onClick={() => {
                 setIsLoggedIn(false);
+                safeSetLS(LS_KEYS.AUTH, null);
                 addToast('您已安全登出系統', 'info');
               }}
               className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold text-rose-500 hover:bg-rose-500/10 transition"
@@ -4992,214 +4605,401 @@ export default function App() {
         </aside>
 
         {/* 右側主內容區 */}
-        <div className="flex-1 flex flex-col min-w-0">
-          {/* 離線警告橫幅 */}
-          {!isOnline && (
-            <div className="bg-amber-500 text-white text-xs font-bold py-2 px-4 text-center flex items-center justify-center gap-2 no-print">
-              <WifiOff className="w-4 h-4" />
-              目前處於離線狀態，變更將於網路恢復後重新同步
-            </div>
-          )}
-
-          {/* 頂部 Header */}
-          <header className="sticky top-0 z-30 bf-glass border-b px-4 sm:px-6 py-3 flex items-center justify-between gap-3 no-print">
-            <div className="flex items-center gap-3 flex-1 min-w-0">
+        <div className="flex-1 min-w-0 flex flex-col">
+          {/* 頂部工具列 */}
+          <header className="sticky top-0 z-20 bf-glass border-b px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 flex-1 min-w-0">
               <button
+                type="button"
                 onClick={() => setSidebarOpen(true)}
                 className="lg:hidden p-2 rounded-xl bf-btn-secondary"
                 aria-label="開啟選單"
               >
                 <Menu className="w-5 h-5" />
               </button>
-              <div className="relative max-w-md flex-1 hidden sm:block">
-                <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <div className="relative flex-1 max-w-md">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={globalSearch}
                   onChange={(e) => setGlobalSearch(e.target.value)}
-                  placeholder="全域快速搜尋物品、箱號..."
-                  className="bf-input w-full pl-10 pr-4 py-2 rounded-xl text-xs"
+                  placeholder="快速全域搜尋物品或箱號..."
+                  className="bf-input w-full pl-9 pr-3 py-2 rounded-xl text-sm"
                 />
               </div>
-              <h2 className="sm:hidden font-extrabold text-base truncate">
-                {navItems.find((n) => n.id === activeTab)?.label || '箱序 BoxFlow'}
-              </h2>
             </div>
 
             <div className="flex items-center gap-2">
               <span
-                className={`hidden md:inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full ${
-                  isOnline ? 'bg-emerald-500/15 text-emerald-500' : 'bg-amber-500/15 text-amber-500'
+                className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold ${
+                  isOnline ? 'bg-emerald-500/15 text-emerald-600' : 'bg-rose-500/15 text-rose-500'
                 }`}
               >
                 {isOnline ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
-                {isOnline ? '雲端同步中' : '離線'}
+                {isOnline ? '已連線' : '離線'}
               </span>
               <button
+                type="button"
                 onClick={() => setScannerOpen(true)}
-                className="bf-btn-secondary p-2 rounded-xl"
-                title="掃描箱號 QR Code"
+                className="p-2.5 rounded-xl bf-btn-secondary"
+                title="掃描箱號"
               >
                 <QrCode className="w-4 h-4" />
               </button>
               <button
+                type="button"
                 onClick={() => setDarkMode((d) => !d)}
-                className="bf-btn-secondary p-2 rounded-xl"
+                className="p-2.5 rounded-xl bf-btn-secondary"
                 title="切換深淺色模式"
               >
-                {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-500" />}
+                {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
               </button>
             </div>
           </header>
 
-          {/* 頁面主體 */}
-          <main className="p-4 sm:p-6 flex-1 max-w-7xl w-full mx-auto pb-24">
-            {renderMainView()}
+          {/* 離線或 Firestore 權限提醒橫幅 */}
+          {!isOnline && (
+            <div className="bg-rose-600 text-white text-xs font-semibold px-4 py-2 text-center">
+              目前網路已中斷，系統處於離線唯讀提示模式，網路恢復後將重新同步。
+            </div>
+          )}
+          {permissionError && (
+            <div className="bg-amber-600 text-white text-xs font-semibold px-4 py-2.5 flex flex-wrap items-center justify-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>Firestore 目前拒絕讀寫（allow read, write: if false），請至「系統設定」複製安全規則並發布至 Firebase Console。</span>
+              <button
+                type="button"
+                onClick={() => setActiveTab('settings')}
+                className="underline font-bold"
+              >
+                前往設定
+              </button>
+            </div>
+          )}
+
+          <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto pb-24">
+            {renderMainContent()}
           </main>
         </div>
       </div>
 
-      {/* Floating Action Button (FAB) */}
-      <div className="fixed bottom-5 right-5 z-30 flex flex-col items-end gap-2 no-print">
+      {/* Floating Action Button */}
+      <div className="fixed bottom-5 right-5 z-30 flex flex-col items-end gap-2">
         {fabOpen && (
-          <div className="flex flex-col items-end gap-2 mb-1 bf-scale-in">
+          <div className="flex flex-col items-end gap-2 bf-scale-in">
             <button
+              type="button"
               onClick={() => {
                 setFabOpen(false);
                 setEditingItem(null);
                 setItemModalOpen(true);
               }}
-              className="bf-modal-card shadow-xl px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 hover:scale-105 transition"
+              className="bf-glass px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 shadow-lg"
             >
-              <Package className="w-4 h-4 text-indigo-500" /> 新增物品
+              <Package className="w-4 h-4 text-amber-600" /> 新增物品
             </button>
             <button
+              type="button"
               onClick={() => {
                 setFabOpen(false);
                 setEditingBox(null);
                 setBoxModalOpen(true);
               }}
-              className="bf-modal-card shadow-xl px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 hover:scale-105 transition"
+              className="bf-glass px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 shadow-lg"
             >
-              <Box className="w-4 h-4 text-violet-500" /> 新增箱子
+              <Box className="w-4 h-4 text-teal-600" /> 建立箱子
             </button>
             <button
+              type="button"
               onClick={() => {
                 setFabOpen(false);
                 setScannerOpen(true);
               }}
-              className="bf-modal-card shadow-xl px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 hover:scale-105 transition"
+              className="bf-glass px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 shadow-lg"
             >
-              <QrCode className="w-4 h-4 text-cyan-500" /> 掃描箱號
+              <QrCode className="w-4 h-4 text-indigo-600" /> 掃描箱號
             </button>
             <button
+              type="button"
               onClick={() => {
                 setFabOpen(false);
                 setActiveTab('progress');
               }}
-              className="bf-modal-card shadow-xl px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 hover:scale-105 transition"
+              className="bf-glass px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 shadow-lg"
             >
-              <Layers className="w-4 h-4 text-emerald-500" /> 快速裝箱
+              <ClipboardCheck className="w-4 h-4 text-emerald-600" /> 快速裝箱
             </button>
           </div>
         )}
         <button
-          onClick={() => setFabOpen((o) => !o)}
-          className="w-14 h-14 rounded-2xl bf-btn-primary flex items-center justify-center shadow-2xl"
+          type="button"
+          onClick={() => setFabOpen((v) => !v)}
+          className="w-14 h-14 rounded-2xl bf-btn-primary shadow-2xl flex items-center justify-center"
           aria-label="快速操作選單"
         >
-          <Plus className={`w-6 h-6 transition-transform duration-200 ${fabOpen ? 'rotate-45' : ''}`} />
+          {fabOpen ? <X className="w-6 h-6" /> : <Plus className="w-6 h-6" />}
         </button>
       </div>
 
-      {/* 各類功能 Modal */}
+      {/* Toast 通知 */}
+      <div className="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none">
+        {toasts.map((t) => (
+          <div
+            key={t.id}
+            className="pointer-events-auto bf-glass rounded-xl px-4 py-3 shadow-xl flex items-center gap-2.5 text-sm font-semibold bf-scale-in"
+          >
+            {t.type === 'success' && <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />}
+            {t.type === 'error' && <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />}
+            {t.type === 'warning' && <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />}
+            {t.type === 'info' && <Info className="w-4 h-4 text-sky-500 shrink-0" />}
+            <span className="leading-snug">{t.message}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* 各種功能 Modal */}
       <ItemFormModal
-        isOpen={itemModalOpen}
+        open={itemModalOpen}
         onClose={() => setItemModalOpen(false)}
         editingItem={editingItem}
+        categories={categories}
         boxes={boxes}
-        categories={categories.length ? categories : DEFAULT_CATEGORIES_SEED}
-        locations={locations.length ? locations : DEFAULT_LOCATIONS_SEED}
+        locations={locations}
         items={items}
         draft={itemDraft}
         onSaveDraft={setItemDraft}
-        onClearDraft={() => setItemDraft(null)}
         onSubmit={handleSaveItem}
       />
 
       <BoxFormModal
-        isOpen={boxModalOpen}
+        open={boxModalOpen}
         onClose={() => setBoxModalOpen(false)}
         editingBox={editingBox}
         boxes={boxes}
-        locations={locations.length ? locations : DEFAULT_LOCATIONS_SEED}
-        boxCodePrefix={settings.boxCodePrefix}
+        locations={locations}
+        prefix={settings.boxCodePrefix}
         onSubmit={handleSaveBox}
       />
 
-      <BoxDetailModal
-        box={viewingBox}
-        onClose={() => setViewingBoxId(null)}
-        items={items}
-        onUpdateStatus={handleUpdateBoxStatus}
-        onPackItem={handleMoveItemToBox}
-        onUnpackItem={(it) => handleMoveItemToBox(it, '')}
-        onPrintList={(b) => setPrintPayload({ mode: 'list', title: `裝箱清單：${b.boxCode}`, boxes: [b] })}
-        onPrintLabel={(b) => setPrintPayload({ mode: 'labels', title: `箱號標籤：${b.boxCode}`, boxes: [b] })}
-      />
-
       <ScannerModal
-        isOpen={scannerOpen}
+        open={scannerOpen}
         onClose={() => setScannerOpen(false)}
         boxes={boxes}
-        onFoundBox={(b) => setViewingBoxId(b.id)}
+        onSelectBox={(b) => setDetailBox(b)}
         addToast={addToast}
       />
 
-      <PrintPreviewModal
-        payload={printPayload}
-        onClose={() => setPrintPayload(null)}
-        items={items}
-        systemName={settings.systemName || '箱序 BoxFlow'}
-      />
-
-      {/* 二次刪除確認 Modal */}
+      {/* 物品詳情 Modal */}
       <Modal
-        isOpen={Boolean(deleteConfirm)}
+        open={Boolean(detailItem)}
+        onClose={() => setDetailItem(null)}
+        title={detailItem?.name || '物品詳情'}
+        subtitle={`建立於 ${formatDateTime(detailItem?.createdAt)}`}
+      >
+        {detailItem && (
+          <div className="space-y-4 text-sm">
+            {detailItem.photoUrl && (
+              <img
+                src={detailItem.photoUrl}
+                alt={detailItem.name}
+                className="w-full h-48 object-cover rounded-xl border border-slate-200 dark:border-slate-700"
+              />
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <div><span className="text-slate-500 text-xs block">分類</span><strong>{detailItem.category}</strong></div>
+              <div><span className="text-slate-500 text-xs block">數量</span><strong>{detailItem.quantity} {detailItem.unit}</strong></div>
+              <div><span className="text-slate-500 text-xs block">所屬箱子</span><strong>{boxes.find((b) => b.id === detailItem.boxId)?.code || '未裝箱'}</strong></div>
+              <div><span className="text-slate-500 text-xs block">存放位置</span><strong>{detailItem.location || '-'}</strong></div>
+              <div><span className="text-slate-500 text-xs block">打包狀態</span><strong>{detailItem.status}</strong></div>
+              <div><span className="text-slate-500 text-xs block">重要程度</span><strong>{detailItem.importance || '一般'}</strong></div>
+              <div><span className="text-slate-500 text-xs block">估計價值</span><strong>{detailItem.price != null ? `$${detailItem.price}` : '-'}</strong></div>
+              <div><span className="text-slate-500 text-xs block">重量 / 尺寸</span><strong>{detailItem.weight != null ? `${detailItem.weight} kg` : '-'} / {detailItem.dimensions || '-'}</strong></div>
+            </div>
+            {detailItem.notes && (
+              <div className="p-3 rounded-xl bg-slate-500/5">
+                <span className="text-xs text-slate-500 block mb-1">備註</span>
+                <p>{detailItem.notes}</p>
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
+
+      {/* 移動物品至其他箱子 Modal */}
+      <Modal
+        open={Boolean(moveItemTarget)}
+        onClose={() => setMoveItemTarget(null)}
+        title="移動物品至箱子"
+        subtitle={moveItemTarget ? `物品：${moveItemTarget.name}` : ''}
+        size="sm"
+      >
+        <div className="space-y-4">
+          <select
+            value={moveDestBoxId}
+            onChange={(e) => setMoveDestBoxId(e.target.value)}
+            className="bf-input w-full px-3.5 py-2.5 rounded-xl text-sm"
+          >
+            <option value="">（移出箱子／改為未裝箱）</option>
+            {boxes.map((b) => (
+              <option key={b.id} value={b.id}>
+                [{b.code}] {b.name}
+              </option>
+            ))}
+          </select>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setMoveItemTarget(null)} className="bf-btn-secondary px-4 py-2 rounded-xl text-sm">
+              取消
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                const ok = await handlePackItem(moveItemTarget.id, moveDestBoxId);
+                if (ok) setMoveItemTarget(null);
+              }}
+              className="bf-btn-primary px-5 py-2 rounded-xl text-sm font-bold"
+            >
+              確認移動
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* 箱子詳情與箱內物品管理 Modal */}
+      <Modal
+        open={Boolean(detailBox)}
+        onClose={() => setDetailBox(null)}
+        title={detailBox ? `[${detailBox.code}] ${detailBox.name}` : ''}
+        subtitle={detailBox ? `目的地：${detailBox.destination || '未指定'} · 狀態：${detailBox.status}` : ''}
+        size="lg"
+      >
+        {detailBox && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-2xl bg-slate-500/5">
+              <div className="space-y-1 text-sm">
+                <p>類型：{detailBox.type} ｜ 存放位置：{detailBox.location || '-'}</p>
+                <p>注意事項：{detailBox.caution || '無'}</p>
+                <p className="text-xs text-slate-400">最後更新：{formatDateTime(detailBox.updatedAt || detailBox.createdAt)}</p>
+              </div>
+              <BoxCodeVisualQR code={detailBox.code} size={84} />
+            </div>
+
+            <div>
+              <h4 className="text-sm font-bold mb-2">
+                箱內物品清單（{items.filter((i) => i.boxId === detailBox.id).length} 件）
+              </h4>
+              <div className="space-y-2 max-h-64 overflow-y-auto">
+                {items.filter((i) => i.boxId === detailBox.id).length === 0 ? (
+                  <p className="text-xs text-slate-400 py-4 text-center">此箱目前為空，可至「裝箱進度」或「物品管理」加入物品</p>
+                ) : (
+                  items
+                    .filter((i) => i.boxId === detailBox.id)
+                    .map((it) => (
+                      <div key={it.id} className="p-3 rounded-xl border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between text-sm">
+                        <div>
+                          <span className="font-semibold">{it.name}</span>
+                          <span className="text-xs text-slate-500 ml-2">
+                            {it.category} · {it.quantity} {it.unit}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handlePackItem(it.id, '')}
+                          className="text-xs text-rose-500 font-semibold hover:underline"
+                        >
+                          移出箱子
+                        </button>
+                      </div>
+                    ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* 二次確認刪除 Modal */}
+      <Modal
+        open={Boolean(deleteConfirm)}
         onClose={() => setDeleteConfirm(null)}
-        title="確認刪除操作"
-        maxWidth="max-w-md"
+        title="確認刪除"
+        size="sm"
       >
         {deleteConfirm && (
-          <div className="space-y-4">
+          <div className="space-y-4 text-sm">
             {deleteConfirm.type === 'item' && (
-              <p className="text-sm">
+              <p>
                 確定要永久刪除物品「<strong>{deleteConfirm.target.name}</strong>」嗎？此操作無法復原。
               </p>
             )}
             {deleteConfirm.type === 'box' && (
-              <div className="space-y-2 text-sm">
+              <div className="space-y-3">
                 <p>
-                  確定要刪除箱子「<strong>{deleteConfirm.target.boxCode} － {deleteConfirm.target.name}</strong>」嗎？
+                  確定要刪除箱子「<strong>{deleteConfirm.target.code} {deleteConfirm.target.name}</strong>」嗎？
                 </p>
-                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-600 dark:text-amber-400">
-                  此箱目前包含 <strong>{items.filter((i) => i.boxId === deleteConfirm.target.id).length}</strong> 項物品。
-                  為防止資料遺失，刪除箱子不會刪除物品，所有箱內物品將會自動移回「未裝箱」狀態。
-                </div>
+                {items.filter((i) => i.boxId === deleteConfirm.target.id).length > 0 && (
+                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2 text-xs">
+                    <p className="font-bold text-amber-700 dark:text-amber-300">
+                      此箱尚有 {items.filter((i) => i.boxId === deleteConfirm.target.id).length} 件物品（系統不會刪除物品）：
+                    </p>
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="radio"
+                        checked={deleteBoxAction === 'unassign'}
+                        onChange={() => setDeleteBoxAction('unassign')}
+                      />
+                      將箱內物品解除關聯（改為未裝箱）
+                    </label>
+                    {boxes.filter((b) => b.id !== deleteConfirm.target.id).length > 0 && (
+                      <div className="space-y-1.5">
+                        <label className="flex items-center gap-2">
+                          <input
+                            type="radio"
+                            checked={deleteBoxAction === 'transfer'}
+                            onChange={() => setDeleteBoxAction('transfer')}
+                          />
+                          移轉至其他箱子
+                        </label>
+                        {deleteBoxAction === 'transfer' && (
+                          <select
+                            value={deleteBoxTransferId}
+                            onChange={(e) => setDeleteBoxTransferId(e.target.value)}
+                            className="bf-input w-full px-2.5 py-1.5 rounded-lg text-xs"
+                          >
+                            <option value="">請選擇目標箱子</option>
+                            {boxes
+                              .filter((b) => b.id !== deleteConfirm.target.id)
+                              .map((b) => (
+                                <option key={b.id} value={b.id}>
+                                  [{b.code}] {b.name}
+                                </option>
+                              ))}
+                          </select>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
-            {deleteConfirm.type === 'location' && (
-              <p className="text-sm">
-                確定要刪除位置「<strong>{deleteConfirm.target.name}</strong>」嗎？
+            {(deleteConfirm.type === 'category' || deleteConfirm.type === 'location') && (
+              <p>
+                確定要刪除「<strong>{deleteConfirm.target.name}</strong>」嗎？
               </p>
             )}
+
             <div className="flex justify-end gap-2">
-              <button onClick={() => setDeleteConfirm(null)} className="bf-btn-secondary px-4 py-2 rounded-xl text-sm">
+              <button
+                type="button"
+                onClick={() => setDeleteConfirm(null)}
+                className="bf-btn-secondary px-4 py-2 rounded-xl text-sm"
+              >
                 取消
               </button>
               <button
+                type="button"
                 onClick={executeDelete}
-                className="px-5 py-2 rounded-xl text-sm font-bold bg-rose-500 text-white hover:bg-rose-600 transition"
+                disabled={deleteConfirm.type === 'box' && deleteBoxAction === 'transfer' && !deleteBoxTransferId}
+                className="px-5 py-2 rounded-xl text-sm font-bold bg-rose-500 text-white hover:bg-rose-600 transition disabled:opacity-50"
               >
                 確認刪除
               </button>
